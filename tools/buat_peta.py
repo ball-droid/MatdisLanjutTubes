@@ -219,6 +219,30 @@ def build_payload(scenario_path: Path, with_osm: bool) -> dict:
         service_nodes |= set(alt["waypoints"])
 
     nodes = []
+    # Rute dari tiap kantor damkar tambahan ke pasar dihitung lebih awal agar
+    # node yang dilewatinya bisa diberi peran pada popup (konsisten dengan
+    # bagian 08 simulasi dan legenda peta yang menyatakan rute ungu melewati
+    # node logistik). Kondisi normal (hanya blocked_edges) — sama seperti
+    # pada simulasi.
+    deploy_routes = []
+    for node_id, fields in node_facilities.items():
+        if (fields.get("facility") or {}).get("type") != "fire_station":
+            continue
+        result = dijkstra(graph, node_id, goal, blocked)
+        if result is None:
+            continue
+        deploy_routes.append(
+            {
+                "from": node_id,
+                "label": graph.nodes.get(node_id, node_id),
+                "cost": round(result.cost, 2),
+                "edges": len(result.edges),
+                "nodes": result.nodes,
+            }
+        )
+    deploy_routes.sort(key=lambda item: item["cost"])
+    deploy_nodes = {node for route in deploy_routes for node in route["nodes"]}
+
     for node_id, label in graph.nodes.items():
         fields = node_facilities.get(node_id) or {}
         roles = []
@@ -232,6 +256,8 @@ def build_payload(scenario_path: Path, with_osm: bool) -> dict:
             roles.append("rute alternatif")
         if node_id in service_nodes:
             roles.append("titik layanan")
+        if node_id in deploy_nodes:
+            roles.append("rute kantor damkar")
         nodes.append(
             {
                 "id": node_id,
@@ -275,26 +301,8 @@ def build_payload(scenario_path: Path, with_osm: bool) -> dict:
             }
         )
 
-    # Rute dari tiap kantor damkar tambahan ke pasar: node logistik yang
-    # ditambahkan harus benar-benar dilewati damkar, bukan cabang menggantung.
-    # Kondisi normal (hanya blocked_edges) — sama seperti pada simulasi.
-    deploy_routes = []
-    for node_id, fields in node_facilities.items():
-        if (fields.get("facility") or {}).get("type") != "fire_station":
-            continue
-        result = dijkstra(graph, node_id, goal, blocked)
-        if result is None:
-            continue
-        deploy_routes.append(
-            {
-                "from": node_id,
-                "label": graph.nodes.get(node_id, node_id),
-                "cost": round(result.cost, 2),
-                "edges": len(result.edges),
-                "nodes": result.nodes,
-            }
-        )
-    deploy_routes.sort(key=lambda item: item["cost"])
+    # Rute kantor damkar sudah dihitung di awal (deploy_routes) sebelum
+    # pembangunan daftar node agar peran node bisa ikut diperbarui.
 
     alternative_payload = [
         {

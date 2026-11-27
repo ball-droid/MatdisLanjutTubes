@@ -117,3 +117,21 @@ def test_payload_rejects_scenario_without_coordinates(buat_peta):
     """
     with pytest.raises(SystemExit, match="tidak memiliki koordinat"):
         buat_peta.build_payload(REPO / "data" / "pasar_johar_demo.yaml", with_osm=False)
+
+
+def test_payload_marks_nodes_traversed_by_station_routes(payload):
+    """Node kantor damkar harus berperan pada popup peta karena rute ungu melewatinya.
+
+    Regresi: peran node dihitung sebelum rute kantor damkar, sehingga ketiga
+    node logistik tampil tanpa peran (roles kosong) di popup peta padahal
+    legenda peta dan bagian 08 simulasi menyatakan rute ungu melewatinya.
+    """
+    roles = {n["id"]: n["roles"] for n in payload["nodes"]}
+    for station in (
+        "pos_damkar_tambahan_barat",
+        "pos_damkar_tambahan_utara",
+        "pos_damkar_tambahan_walisongo",
+    ):
+        assert "rute kantor damkar" in roles[station], station
+    # Tidak ada node tanpa peran pada skenario default (cakupan 36/36).
+    assert [node_id for node_id, r in roles.items() if not r] == []
