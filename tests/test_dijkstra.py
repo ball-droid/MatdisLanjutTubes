@@ -432,6 +432,25 @@ def test_simulation_lists_every_node_and_edge(capsys):
         assert edge_id in output, edge_id
 
 
+def test_edge_catalog_direction_matches_yaml():
+    """from -> to pada katalog harus persis arah YAML, bukan arah iterasi adjacency.
+
+    Regresi: katalog lama dibangun dari iterasi adjacency sehingga 6 edge dua
+    arah (e33, e_log01..e_log05) tampil terbalik di daftar ruas dan popup peta.
+    """
+    import yaml as _yaml
+    from pathfinding.simulation import _edge_catalog
+
+    data = _yaml.safe_load(
+        (DEFAULT_SCENARIO.parent / "pasar_johar_damkar.yaml").read_text(encoding="utf-8")
+    )
+    graph, _ = load_scenario(DEFAULT_SCENARIO)
+    catalog = _edge_catalog(graph)
+    for edge in data["edges"]:
+        source, target = catalog[edge["id"]][:2]
+        assert (source, target) == (edge["from"], edge["to"]), edge["id"]
+
+
 def test_simulation_prints_sources_and_fact_boundary(capsys):
     from pathfinding.simulation import run_simulation
 

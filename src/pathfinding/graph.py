@@ -28,6 +28,12 @@ class Graph:
         self.nodes: dict[str, str] = {}
         self.adjacency: dict[str, list[Edge]] = {}
         self._edge_ids: set[str] = set()
+        # Definisi edge sesuai urutan dan arah pendaftaran (urutan YAML):
+        # edge_id -> (source, target, weight, road_name). Diperlukan agar
+        # katalog keluaran dan payload peta menampilkan from -> to persis
+        # seperti tertulis pada data skenario, bukan arah hasil iterasi
+        # adjacency (yang untuk edge dua arah bergantung urutan node).
+        self.edge_defs: dict[str, tuple[str, str, float, str]] = {}
 
     @property
     def edge_ids(self) -> frozenset[str]:
@@ -72,6 +78,7 @@ class Graph:
         if edge_id in self._edge_ids:
             raise ValueError(f"ID edge duplikat: {edge_id!r}.")
         self._edge_ids.add(edge_id)
+        self.edge_defs[edge_id] = (source, target, weight_value, road_name)
         self.adjacency[source].append(Edge(target, weight_value, edge_id, road_name))
         if not directed:
             # ID yang sama mewakili ruas fisik yang sama untuk kedua arah.

@@ -244,12 +244,16 @@ def _print_wrapped(content: str, indent: str, width: int) -> None:
 
 
 def _edge_catalog(graph: Graph) -> dict[str, tuple[str, str, float, str]]:
-    """Pemetaan ID ruas -> (asal, tujuan, bobot, nama jalan) sesuai urutan YAML."""
-    catalog: dict[str, tuple[str, str, float, str]] = {}
-    for source in graph.nodes:
-        for edge in graph.neighbors(source):
-            catalog.setdefault(edge.edge_id, (source, edge.target, edge.weight, edge.road_name))
-    return catalog
+    """Pemetaan ID ruas -> (asal, tujuan, bobot, nama jalan) sesuai urutan YAML.
+
+    Memakai ``graph.edge_defs`` (arah pendaftaran dari YAML), bukan arah
+    iterasi adjacency: untuk edge dua arah, iterasi adjacency bergantung pada
+    urutan node sehingga from -> to bisa terbalik dari data skenario.
+    """
+    return {
+        edge_id: (source, target, weight, road)
+        for edge_id, (source, target, weight, road) in graph.edge_defs.items()
+    }
 
 
 def _print_sources(metadata: dict) -> None:

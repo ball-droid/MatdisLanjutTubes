@@ -227,36 +227,34 @@ def build_payload(scenario_path: Path, with_osm: bool) -> dict:
         )
 
     edges = []
-    seen = set()
     straight_fallback = 0
-    for source in graph.nodes:
-        for edge in graph.neighbors(source):
-            if edge.edge_id in seen:
-                continue
-            seen.add(edge.edge_id)
-            geometry = None
-            if with_osm and source in coordinates and edge.target in coordinates:
-                src, dst = coordinates[source], coordinates[edge.target]
-                geometry = osrm_geometry(src[0], src[1], dst[0], dst[1])
-                if geometry is None:
-                    straight_fallback += 1
-                time.sleep(0.2)
-            edges.append(
-                {
-                    "id": edge.edge_id,
-                    "from": source,
-                    "to": edge.target,
-                    "weight": round(edge.weight, 2),
-                    "road": edge.road_name,
-                    "route": (
-                        "initial" if edge.edge_id in initial_edges
-                        else "alternate" if edge.edge_id in alternative_edges
-                        else None
-                    ),
-                    "closed": edge.edge_id == closure,
-                    "geometry": geometry,
-                }
-            )
+    # Pakai graph.edge_defs (arah pendaftaran YAML) agar from -> to pada popup
+    # peta dan arah pengambilan geometri OSRM sesuai data skenario; iterasi
+    # adjacency bisa membalik arah untuk edge dua arah.
+    for edge_id, (source, target, weight, road) in graph.edge_defs.items():
+        geometry = None
+        if with_osm and source in coordinates and target in coordinates:
+            src, dst = coordinates[source], coordinates[target]
+            geometry = osrm_geometry(src[0], src[1], dst[0], dst[1])
+            if geometry is None:
+                straight_fallback += 1
+            time.sleep(0.2)
+        edges.append(
+            {
+                "id": edge_id,
+                "from": source,
+                "to": target,
+                "weight": round(weight, 2),
+                "road": road,
+                "route": (
+                    "initial" if edge_id in initial_edges
+                    else "alternate" if edge_id in alternative_edges
+                    else None
+                ),
+                "closed": edge_id == closure,
+                "geometry": geometry,
+            }
+        )
 
     # Rute dari tiap kantor damkar tambahan ke pasar: node logistik yang
     # ditambahkan harus benar-benar dilewati damkar, bukan cabang menggantung.
