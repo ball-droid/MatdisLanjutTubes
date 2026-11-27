@@ -451,6 +451,28 @@ def test_edge_catalog_direction_matches_yaml():
         assert (source, target) == (edge["from"], edge["to"]), edge["id"]
 
 
+def test_simulation_node_roles_cover_every_route(capsys):
+    """Peran node pada bagian 03 harus memakai SEMUA rute, bukan hanya alternatif pertama.
+
+    Regresi: node yang hanya dilewati alternatif kedua/ketiga (rumah sakit,
+    Polda, Tirtoyoso XI) atau rute kantor damkar sebelumnya dilabeli
+    "jaringan pendukung (belum dilalui rute)" — bertentangan dengan bagian
+    07/08 pada keluaran yang sama dan dengan peta visual.
+    """
+    from pathfinding.simulation import run_simulation
+
+    assert run_simulation(DEFAULT_SCENARIO) == 0
+    output = capsys.readouterr().out
+    node_section = output.split("03  DAFTAR NODE")[1].split("04  DAFTAR RUAS")[0]
+    assert "belum dilalui rute" not in node_section
+    assert "rumah_sakit_kariadi · dilalui rute alternatif" in node_section
+    assert "polisi_polda_jateng · dilalui rute alternatif" in node_section
+    assert "simpang_tirtoyoso_xi · dilalui rute alternatif" in node_section
+    assert "pos_damkar_tambahan_barat · dilalui rute kantor damkar" in node_section
+    assert "pos_damkar_tambahan_utara · dilalui rute kantor damkar" in node_section
+    assert "pos_damkar_tambahan_walisongo · dilalui rute kantor damkar" in node_section
+
+
 def test_simulation_prints_sources_and_fact_boundary(capsys):
     from pathfinding.simulation import run_simulation
 

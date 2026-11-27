@@ -62,7 +62,16 @@ def run_simulation(scenario_path: str | Path = DEFAULT_SCENARIO,
 
     alternatives = plan_alternatives(plans, start, goal, _leg_search) if plans else []
     found = [alt for alt in alternatives if alt["result"] is not None]
-    updated = found[0]["result"] if found else None
+
+    # Rute dari tiap kantor damkar ke pasar (kondisi normal). Dihitung sekali
+    # di sini karena dipakai dua kali: peran node pada bagian 03 dan ringkasan
+    # pada bagian 08. Tanpa ini, node kantor damkar salah dilabeli "belum
+    # dilalui rute" padahal bagian 08 menyatakan rute melewatinya.
+    station_pairs: list[tuple[str, PathResult]] = []
+    for node_id, _facility in (facilities or {}).get("stations", []):
+        route = _search(algorithm, graph, node_id, goal, blocked, coordinates, {})
+        if route is not None:
+            station_pairs.append((node_id, route))
 
     _print_header(
         title=str(metadata.get("title", scenario.get("title", "Simulasi Pathfinding"))),
@@ -80,7 +89,9 @@ def run_simulation(scenario_path: str | Path = DEFAULT_SCENARIO,
     _print_field("Ruas tertutup sejak awal", ", ".join(sorted(blocked)) if blocked else "Tidak ada")
 
     _print_sources(metadata)
-    _print_node_index(graph, start, goal, initial, updated)
+    alt_routes = [alt["result"] for alt in found if alt["result"] is not None]
+    station_only = [route for _node_id, route in station_pairs]
+    _print_node_index(graph, start, goal, initial, alt_routes, station_only)
     _print_edge_index(catalog, access_status, unit_label)
     if facilities is not None:
         _print_facilities(facilities)
@@ -161,18 +172,15 @@ def run_simulation(scenario_path: str | Path = DEFAULT_SCENARIO,
 
         # Cakupan: seberapa banyak node yang benar-benar dikunjungi seluruh
         # armada (rute awal + seluruh alternatif + rute dari tiap kantor damkar).
+        # Rute stasiun sudah dihitung di awal (station_pairs) dan dipakai juga
+        # untuk peran node pada bagian 03, jadi tidak dihitung ulang di sini.
         visited = set(initial.nodes)
-        station_routes: list[str] = []
-        for node_id, _facility in (facilities or {}).get("stations", []):
-            station_route = _search(
-                algorithm, graph, node_id, goal, blocked, coordinates, {}
-            )
-            if station_route is not None:
-                visited |= set(station_route.nodes)
-                station_routes.append(
-                    f"{node_id} -> pasar: {station_route.cost:g} {unit_label} "
-                    f"({len(station_route.nodes) - 1} ruas)"
-                )
+        station_routes: list[str] = [
+            f"{node_id} -> pasar: {route.cost:g} {unit_label} "
+            f"({len(route.nodes) - 1} ruas)"
+            for node_id, route in station_pairs
+        ]
+        visited |= {node for _node_id, route in station_pairs for node in route.nodes}
         for alt in found:
             visited |= set(alt["result"].nodes)
         _print_field(
@@ -278,8 +286,16 @@ def _print_sources(metadata: dict) -> None:
 
 
 def _node_role(node_id: str, start: str, goal: str,
-               initial: PathResult | None, alternate: PathResult | None) -> str:
-    """Peran node dalam konteks rute damkar pada skenario yang sedang dijalankan."""
+               initial: PathResult | None, others: list[PathResult],
+               stations: list[PathResult]) -> str:
+    """Peran node dalam konteks rute damkar pada skenario yang sedang dijalankan.
+
+    `others` memuat seluruh rute alternatif yang berhasil (bukan hanya
+    alternatif pertama) dan `stations` memuat rute dari tiap kantor damkar;
+    tanpa keduanya node yang hanya dilewati alternatif kedua/ketiga atau rute
+    kantor damkar salah dilabeli "belum dilalui rute", bertentangan dengan
+    bagian 07/08 dan dengan peta visual.
+    """
     roles: list[str] = []
     if node_id == start:
         roles.append("titik awal")
@@ -287,8 +303,10 @@ def _node_role(node_id: str, start: str, goal: str,
         roles.append("tujuan")
     if initial and node_id in initial.nodes:
         roles.append("dilalui rute awal")
-    if alternate and node_id in alternate.nodes:
+    if any(node_id in route.nodes for route in others):
         roles.append("dilalui rute alternatif")
+    if any(node_id in route.nodes for route in stations):
+        roles.append("dilalui rute kantor damkar")
     return ", ".join(roles) if roles else "jaringan pendukung (belum dilalui rute)"
 
 
@@ -380,10 +398,11 @@ def _route_water_report(nodes: list[str], facilities: dict) -> list[str]:
 
 
 def _print_node_index(graph: Graph, start: str, goal: str,
-                      initial: PathResult | None, alternate: PathResult | None) -> None:
+                      initial: PathResult | None, alt_routes: list[PathResult],
+                      station_routes: list[PathResult]) -> None:
     _print_section(f"03  DAFTAR NODE ({len(graph.nodes)} node)")
     for index, (node_id, label) in enumerate(graph.nodes.items(), start=1):
-        role = _node_role(node_id, start, goal, initial, alternate)
+        role = _node_role(node_id, start, goal, initial, alt_routes, station_routes)
         print(f"  {index:02d}. {node_id} · {role}")
         if label != node_id:
             _print_wrapped(label, indent="       ", width=WIDTH - 2)
