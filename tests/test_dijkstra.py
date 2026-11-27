@@ -538,6 +538,10 @@ simulation:
     assert run_simulation(path) == 1
     output = capsys.readouterr().out
     assert "Rute tidak ditemukan dari titik awal ke tujuan" in output
+    # Nomor bagian harus konsisten dengan skema (05 = RUTE AWAL; 03 = DAFTAR
+    # NODE yang sudah dicetak sebelumnya), bukan "03 RUTE AWAL".
+    assert "05  RUTE AWAL" in output
+    assert "03  RUTE AWAL" not in output
 
 
 def test_simulation_runs_for_demo_scenario(capsys):

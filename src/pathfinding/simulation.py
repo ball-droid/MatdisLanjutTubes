@@ -97,7 +97,7 @@ def run_simulation(scenario_path: str | Path = DEFAULT_SCENARIO,
         _print_facilities(facilities)
 
     if initial is None:
-        _print_section("03  RUTE AWAL")
+        _print_section("05  RUTE AWAL")
         print("  Rute tidak ditemukan dari titik awal ke tujuan.")
         return 1
 
