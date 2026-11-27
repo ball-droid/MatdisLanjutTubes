@@ -180,7 +180,11 @@ def build_payload(scenario_path: Path, with_osm: bool) -> dict:
         plans, start, goal, lambda a, b: dijkstra(graph, a, b, search_blocked)
     )
     found = [alt for alt in alternatives if alt["result"] is not None]
-    alternate = found[0]["result"] if found else None
+    # Statistik "setelah ruas ditutup" menampilkan alternatif TERCEPAT
+    # (biaya minimum), bukan found[0] — urutan daftar = urutan rencana.
+    alternate = (
+        min(found, key=lambda alt: alt["result"].cost)["result"] if found else None
+    )
 
     # Waktu tempuh dari pos damkar ke tiap node (Dijkstra per node).
     minutes: dict[str, float] = {}

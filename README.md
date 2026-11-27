@@ -423,8 +423,9 @@ Output `python -m pathfinding.simulation` (≈702 baris) berurutan: header kasus
   Tindakan   : Ruas dikecualikan dari pencarian rute berikutnya.
 
 07  RUTE ALTERNATIF (3 dari 3 unit damkar)
-  Tiap unit damkar memakai rute BERBEDA; daftar berurutan dari yang
-  tercepat. Rute bertanda titik layanan melewati rumah sakit/kantor polisi.
+  Tiap unit damkar memakai rute BERBEDA; daftar sesuai urutan
+  rencana pada skenario. Rute bertanda titik layanan melewati
+  rumah sakit/kantor polisi.
 
 07.1  Koridor selatan - kawalan polisi
   Rute tercepat setelah e14 ditutup; melewati Polsek Semarang Timur

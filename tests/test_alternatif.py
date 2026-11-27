@@ -255,3 +255,55 @@ def test_simulation_also_works_with_astar(capsys):
     assert "07  RUTE ALTERNATIF (3 dari 3 unit damkar)" in output
     assert "36/36 node" in output
     assert "11.93" in output  # biaya alternatif tercepat tidak berubah
+
+
+FASTEST_NOT_FIRST_PLAN = """
+nodes:
+  - {id: A, label: "A"}
+  - {id: B, label: "B"}
+  - {id: C, label: "C"}
+  - {id: G, label: "G"}
+  - {id: S, label: "S"}
+edges:
+  - {id: ab, from: A, to: B, weight: 4, road: "Jl. AB"}
+  - {id: bg, from: B, to: G, weight: 6, road: "Jl. BG"}
+  - {id: ac, from: A, to: C, weight: 2, road: "Jl. AC"}
+  - {id: cg, from: C, to: G, weight: 3, road: "Jl. CG"}
+  - {id: as, from: A, to: S, weight: 1, road: "Jl. S"}
+simulation:
+  title: "alternatif tercepat bukan rencana pertama"
+  start: A
+  goal: G
+  blocked_edges: []
+  closure_edge: as
+  closure_description: "ruas cadangan yang ditutup"
+  alternatives:
+    - id: lewat_b
+      label: "Lewat B"
+      purpose: "rencana pertama (lebih mahal)"
+      waypoints: [B]
+    - id: lewat_c
+      label: "Lewat C"
+      purpose: "rencana kedua (lebih murah)"
+      waypoints: []
+"""
+
+
+def test_summary_picks_fastest_alternative_not_first_plan(tmp_path, capsys):
+    """Ringkasan 'rute alternatif tercepat' harus biaya minimum, bukan rencana pertama.
+
+    Regresi: fastest = found[0] berasumsi daftar terurut biaya, padahal daftar
+    mengikuti urutan rencana pada skenario. Pada skenario ini rencana pertama
+    (lewat B, 10 menit) lebih mahal dari rencana kedua (lewat C, 5 menit).
+    """
+    path = tmp_path / "tercepat_bukan_pertama.yaml"
+    path.write_text(FASTEST_NOT_FIRST_PLAN, encoding="utf-8")
+    assert run_simulation(path) == 0
+    output = capsys.readouterr().out
+    # Urutan daftar tetap urutan rencana...
+    assert output.index("07.1  Lewat B") < output.index("07.2  Lewat C")
+    # ...tetapi ringkasan memakai biaya minimum (5 menit = rute awal, selisih 0).
+    assert "Perubahan bobot (rute alternatif tercepat): +0" in output
+    # Klaim urutan tidak lagi menyesatkan.
+    assert "daftar sesuai urutan" in output
+    assert "berurutan dari yang" not in output

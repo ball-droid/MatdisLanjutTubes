@@ -128,8 +128,9 @@ def run_simulation(scenario_path: str | Path = DEFAULT_SCENARIO,
         _print_section(
             f"07  RUTE ALTERNATIF ({len(found)} dari {len(alternatives)} unit damkar)"
         )
-        print("  Tiap unit damkar memakai rute BERBEDA; daftar berurutan dari yang")
-        print("  tercepat. Rute bertanda titik layanan melewati rumah sakit/kantor polisi.")
+        print("  Tiap unit damkar memakai rute BERBEDA; daftar sesuai urutan")
+        print("  rencana pada skenario. Rute bertanda titik layanan melewati")
+        print("  rumah sakit/kantor polisi.")
         for index, alt in enumerate(alternatives, start=1):
             result = alt["result"]
             title = f"07.{index}  {alt['label']}"
@@ -150,7 +151,9 @@ def run_simulation(scenario_path: str | Path = DEFAULT_SCENARIO,
             )
             _print_route(title, graph, result, unit_label, catalog, None, facilities, intro)
 
-        fastest = found[0]["result"]
+        # Alternatif tercepat = biaya minimum, bukan found[0]: urutan daftar
+        # mengikuti urutan rencana pada skenario, tidak dijamin terurut biaya.
+        fastest = min(found, key=lambda alt: alt["result"].cost)["result"]
         difference = fastest.cost - initial.cost
         sign = "+" if difference >= 0 else ""
         _print_section("08  RINGKASAN HASIL")
