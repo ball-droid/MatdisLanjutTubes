@@ -163,8 +163,12 @@ def build_payload(scenario_path: Path, with_osm: bool) -> dict:
     node_facilities = scenario.get("node_facilities") or {}
     start, goal = scenario["start"], scenario["goal"]
     closure = str(scenario.get("closure_edge") or "")
+    # Ruas yang sudah tertutup sejak awal (blocked_edges) harus diperlakukan
+    # sama seperti pada run_simulation: rute awal dan rute kantor damkar
+    # memakai himpunan ini, rute alternatif memakainya ditambah closure.
+    blocked = set(str(item) for item in scenario.get("blocked_edges") or [])
 
-    initial = dijkstra(graph, start, goal)
+    initial = dijkstra(graph, start, goal, blocked)
     if initial is None:
         raise SystemExit("Rute awal tidak ditemukan; peta tidak bisa dibuat.")
 
@@ -172,7 +176,7 @@ def build_payload(scenario_path: Path, with_osm: bool) -> dict:
     # kondisi ruas hambatan ditutup - sama seperti keluaran simulasi.
     from pathfinding.rute_alternatif import plan_alternatives
 
-    search_blocked = {closure} if closure else set()
+    search_blocked = set(blocked) | ({closure} if closure else set())
     plans = scenario.get("alternatives") or []
     if not plans and closure:
         plans = [{"id": "tercepat", "label": "Rute alternatif", "purpose": "", "waypoints": []}]
@@ -186,10 +190,11 @@ def build_payload(scenario_path: Path, with_osm: bool) -> dict:
         min(found, key=lambda alt: alt["result"].cost)["result"] if found else None
     )
 
-    # Waktu tempuh dari pos damkar ke tiap node (Dijkstra per node).
+    # Waktu tempuh dari pos damkar ke tiap node (Dijkstra per node) dengan
+    # himpunan ruas tertutup sejak awal yang sama seperti rute awal.
     minutes: dict[str, float] = {}
     for node_id in graph.nodes:
-        result = dijkstra(graph, start, node_id)
+        result = dijkstra(graph, start, node_id, blocked)
         minutes[node_id] = round(result.cost, 2) if result else float("inf")
 
     initial_edges = set(initial.edges)
@@ -262,11 +267,12 @@ def build_payload(scenario_path: Path, with_osm: bool) -> dict:
 
     # Rute dari tiap kantor damkar tambahan ke pasar: node logistik yang
     # ditambahkan harus benar-benar dilewati damkar, bukan cabang menggantung.
+    # Kondisi normal (hanya blocked_edges) — sama seperti pada simulasi.
     deploy_routes = []
     for node_id, fields in node_facilities.items():
         if (fields.get("facility") or {}).get("type") != "fire_station":
             continue
-        result = dijkstra(graph, node_id, goal)
+        result = dijkstra(graph, node_id, goal, blocked)
         if result is None:
             continue
         deploy_routes.append(
