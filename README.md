@@ -327,7 +327,7 @@ python tools/eksperimen_arah.py                              # uji penerapan atu
 python -m pytest -v
 ```
 
-Cakupan 82 pengujian: perhitungan Dijkstra pada graf kecil, penutupan ruas,
+Cakupan 91 pengujian: perhitungan Dijkstra pada graf kecil, penutupan ruas,
 skenario tanpa rute, pembacaan YAML (termasuk skema referensi `execution_plan`),
 validasi struktur (ID duplikat, bobot negatif/non-angka, node/ruas tak
 dikenal, field peta separuh, tipe `directed`/`access_status`), konsistensi
@@ -338,14 +338,18 @@ Dijkstra pada kedua skenario, admissibility heuristik untuk seluruh 36 node,
 kontrak input yang sama, dan tabel perbandingan benchmark. Ditambah
 `tests/test_facilities.py` (17 pengujian): aturan hydrant/kantor polisi,
 validasi field fasilitas, inventaris skenario damkar, dan keluaran bagian
-sumber air; serta `tests/test_alternatif.py` (13 pengujian): penggabungan kaki
+sumber air; serta `tests/test_alternatif.py` (14 pengujian): penggabungan kaki
 rute, rute gagal, kesetaraan Dijkstra vs A*, ketiga alternatif unik dengan
-waypoint terpenuhi, cakupan 36/36 node, dan validasi blok `alternatives`.
-Seluruh pengujian yang sudah ada sebelum pengembangan tetap lulus.
+waypoint terpenuhi, cakupan 36/36 node, validasi blok `alternatives`, dan
+pemilihan rute alternatif tercepat. Ditambah `tests/test_peta.py` (5
+pengujian): biaya rute & rute kantor damkar pada peta = skenario, arah
+edge payload = YAML, `blocked_edges` dihormati, dan penolakan skenario
+tanpa koordinat. Seluruh pengujian yang sudah ada sebelum pengembangan
+tetap lulus.
 
 ## 14. Contoh output program
 
-Output `python -m pathfinding.simulation` (≈702 baris) berurutan: header kasus,
+Output `python -m pathfinding.simulation` (≈703 baris) berurutan: header kasus,
 `01 KONFIGURASI SIMULASI`, `02 SUMBER BERITA DAN BATAS DATA`,
 `03 DAFTAR NODE (36 node)`, `04 DAFTAR RUAS JALAN (38 ruas)`,
 `04B SUMBER AIR DAN FASILITAS`,
@@ -408,7 +412,7 @@ Output `python -m pathfinding.simulation` (≈702 baris) berurutan: header kasus
   ...
   Total bobot : 10.74 menit estimasi
   Jumlah ruas : 14
-  Node dieksplorasi : 30 (pembanding Dijkstra vs A*)
+  Node dieksplorasi : 32 (pembanding Dijkstra vs A*)
   Sumber air di rute:
     15/15 node rute ber-hydrant (isi air di node tersebut)
     tanpa hydrant terverifikasi OSM di rute ini
@@ -510,10 +514,11 @@ MatdisLanjutTubes/
 │   ├── io.py                      # YAML loader + validasi struktur & referensi skenario
 │   ├── simulation.py              # run_simulation dan CLI (--algorithm dijkstra|astar)
 │   └── benchmark.py               # pengukuran waktu + perbandingan Dijkstra vs A*
-├── tests/test_dijkstra.py         # 38 pengujian baseline
+├── tests/test_dijkstra.py         # 41 pengujian baseline
 ├── tests/test_astar.py            # 14 pengujian A* & heuristik
 ├── tests/test_facilities.py       # 17 pengujian fasilitas node
-├── tests/test_alternatif.py       # 13 pengujian rute alternatif (total 82)
+├── tests/test_alternatif.py       # 14 pengujian rute alternatif
+├── tests/test_peta.py             # 5 pengujian payload peta HTML (total 91)
 ├── tools/
 │   ├── validasi_peta.py           # validasi node/nama ruas/aturan arah terhadap OSM
 │   ├── validasi_fasilitas.py      # cocokkan hydrant, kantor polisi, kantor damkar ke OSM
@@ -665,7 +670,7 @@ Contoh penulisan pada `data/pasar_johar_damkar.yaml`:
     (terverifikasi) dan **`simpang_cipto_bugangan`** yang justru tanpa hydrant
     karena berada di Polsek Semarang Timur.
 - `python -m pytest` mencakup 17 pengujian fasilitas (aturan, validasi field,
-  inventaris, keluaran); total 82 pengujian.
+  inventaris, keluaran); total 91 pengujian.
 
 ### 20.4 Batas fakta dan sisa verifikasi
 
@@ -748,7 +753,7 @@ dengan Dijkstra — A\* menghasilkan biaya dan urutan node yang sama (diuji):
 | 2 | `bantuan_ambulance` | mampir ke **IGD RSUP Dr. Kariadi** (emergency=yes, 24 jam) untuk koordinasi ambulance, lanjut lewat Jl. Mayjend D.I. Panjaitan – M.T. Haryono | `rumah_sakit_kariadi` | **20,46** menit | 19 | 20 |
 | 3 | `kawalan_polda_akses_tirtoyoso` | mampir ke **BIDHUMAS Polda Jateng** untuk kawalan, masuk pasar lewat Jl. Tirtoyoso XI (e16–e15–e18) | `polisi_polda_jateng`, `simpang_tirtoyoso_xi` | **18,29** menit | 21 | 22 |
 
-Yang dijamin dan diuji (`tests/test_alternatif.py`,13 pengujian):
+Yang dijamin dan diuji (`tests/test_alternatif.py`,14 pengujian):
 
 - **Urutan node ketiga rute berbeda** — tidak ada dua unit memakai rute sama.
 - Semua alternatif **menghindari `e14`**, berangkat dari pos dan berakhir di
