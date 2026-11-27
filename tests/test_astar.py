@@ -206,3 +206,31 @@ def test_benchmark_compare_reports_both_algorithms():
 
     with pytest.raises(ValueError, match="pengulangan"):
         benchmark_compare(DEFAULT_SCENARIO, repeats=0)
+
+
+def test_astar_matches_dijkstra_on_all_node_pairs():
+    """A* = Dijkstra pada SELURUH pasang node, kondisi normal dan pasca-penutupan.
+
+    Ini jaminan hasil yang berlaku meski heuristik sedikit melampaui biaya
+    nyata pada beberapa pasang tetangga akibat pembulatan bobot ke 2 desimal
+    (lihat catatan pembulatan di heuristic.py): selisihnya <= 0,005 menit dan
+    tidak pernah mengubah rute yang dipilih pada data proyek ini.
+    """
+    import itertools
+
+    graph, scenario = load_scenario(DEFAULT_SCENARIO)
+    coordinates = scenario["coordinates"]
+    closure = scenario.get("closure_edge")
+    conditions = [set(), {closure}] if closure else [set()]
+
+    for source, target in itertools.permutations(graph.nodes, 2):
+        for blocked in conditions:
+            baseline = dijkstra(graph, source, target, blocked)
+            candidate = astar(
+                graph, source, target, blocked, coordinates=coordinates
+            )
+            assert (baseline is None) == (candidate is None), (source, target, blocked)
+            if baseline is None:
+                continue
+            assert candidate.cost == pytest.approx(baseline.cost), (source, target, blocked)
+            assert candidate.nodes == baseline.nodes, (source, target, blocked)

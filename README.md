@@ -215,6 +215,12 @@ tersedia dan memakai penamaan deskriptif karena lokasinya belum terverifikasi.
   maksimal 0,06 menit). Penyimpangan dicatat di metadata YAML agar dapat
   ditinjau — bukan dikoreksi diam-diam, karena tidak ada pengukuran waktu
   tempuh yang menjadi rujukan.
+- **Pembulatan ke 2 desimal** membuat kecepatan tersirat tujuh ruas lain
+  (`e10`, `e11`, `e13`, `e19`, `e21`, `e23`, `e29`) sedikit melampaui
+  35 km/jam (maksimal 36). Akibatnya heuristik A* bisa melebihi biaya
+  nyata hingga 0,005 menit pada pasang node bertetangga; dampak praktisnya
+  nol — A* dan Dijkstra dihasilkan identik pada seluruh pasang node
+  (dibuktikan `tests/test_astar.py`).
 - Skenario demo memakai total rute 9 menit dan 10 menit sesuai angka pada
   screenshot; distribusi per ruas adalah pembagian simulatif.
 

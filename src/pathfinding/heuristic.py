@@ -17,6 +17,15 @@ Dua alasan menjamin admissibility pada data proyek ini:
    Membagi dengan pembagi terbesar membuat h lebih kecil, sehingga h <= biaya
    sebenarnya.
 
+Catatan pembulatan: bobot YAML dibulatkan ke 2 desimal, sehingga kecepatan
+tersirat 7 ruas (e10, e11, e13, e19, e21, e23, e29) sedikit melampaui 35
+km/jam (maksimal 36) dan h pada beberapa pasang node bertetangga bisa
+melebihi biaya nyata setidaknya 0,005 menit (satu langkah pembulatan).
+Dampaknya empiris nol: A* dan Dijkstra dihasilkan identik pada seluruh
+pasang node kedua skenario (diuji ``tests/test_astar.py``), jadi jaminan
+hasil tetap berlaku meski batas admissibility-nya longgar pada skala
+pembulatan.
+
 Konsekuensinya heuristik ini sengaja lemah (mudah dihitung, aman), bukan
 heuristik terkuat; sudah cukup untuk membandingkan A* dengan Dijkstra pada
 graf proyek ini.
