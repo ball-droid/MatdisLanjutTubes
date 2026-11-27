@@ -328,6 +328,23 @@ def test_loader_rejects_incomplete_map_fields(tmp_path):
         load_scenario(_write_scenario(tmp_path, text))
 
 
+def test_loader_rejects_partial_map_fields_on_some_nodes(tmp_path):
+    """Field peta parsial (hanya sebagian node) harus ditolak, bukan lolos diam-diam.
+
+    Regresi: pemeriksaan lama hanya menyatukan field antar node, sehingga
+    skenario dengan satu node berkoordinat dan node lain kosong tetap lolos;
+    koordinat lalu dibuang senyap oleh _collect_coordinates (heuristik A* mati)
+    dan tools/buat_peta.py gagal KeyError.
+    """
+    parsial = VALID_SCENARIO.replace(
+        "  - id: A\n    label: \"A\"\n",
+        "  - id: A\n    label: \"A\"\n"
+        "    lat: -6.9\n    lon: 110.4\n    osm_node: 123\n",
+    )
+    with pytest.raises(ValueError, match="Field peta"):
+        load_scenario(_write_scenario(tmp_path, parsial))
+
+
 def test_loader_rejects_bad_access_status_and_directed_type(tmp_path):
     bad_status = VALID_SCENARIO.replace(
         "    weight: 1\n", "    weight: 1\n    access_status: \"  \"\n"

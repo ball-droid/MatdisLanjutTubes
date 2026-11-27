@@ -14,6 +14,7 @@ import yaml
 from .graph import Graph
 
 _MAP_FIELDS = {"lat", "lon", "osm_node"}
+_PETA_TRACE_FIELDS = {"osm_node", "osm_way"}
 _FACILITY_TYPES = {"fire_station", "police_station", "hospital"}
 
 
@@ -184,7 +185,22 @@ def _collect_coordinates(items: list[Any]) -> dict[str, tuple[float, float]]:
 
 
 def _load_nodes(items: list[Any], graph: Graph) -> None:
-    map_fields_seen: set[str] = set()
+    """Muat node; field peta harus lengkap pada SETIAP node bila dipakai.
+
+    Pemeriksaan sebelumnya hanya memastikan tiap jenis field muncul pada
+    satu node mana pun (union antar node), sehingga skenario parsial lolos
+    diam-diam: ``_collect_coordinates`` lalu membuang seluruh koordinat
+    (heuristik A* mati tanpa pesan) dan ``tools/buat_peta.py`` gagal KeyError.
+    Kini bila ada satu node yang memakai field peta, setiap node wajib
+    ``lat``, ``lon``, dan jejak OSM (``osm_node`` ATAU ``osm_way``); skenario
+    tanpa jejak peta sama sekali (mis. skenario demo) tetap lolos.
+    """
+    trace_fields = _MAP_FIELDS | _PETA_TRACE_FIELDS
+    any_map_field = any(
+        isinstance(item, dict) and bool(trace_fields.intersection(item))
+        for item in items
+    )
+    incomplete: list[str] = []
     for index, item in enumerate(items, start=1):
         if not isinstance(item, dict) or "id" not in item:
             raise ValueError(f"Setiap node harus memiliki field 'id' (node ke-{index}).")
@@ -196,14 +212,18 @@ def _load_nodes(items: list[Any], graph: Graph) -> None:
             raise ValueError(f"Label node {node_id!r} harus teks.")
         # add_node menolak ID duplikat dengan pesannya sendiri.
         graph.add_node(node_id, str(label))
-        map_fields_seen |= _MAP_FIELDS.intersection(item)
+        if any_map_field:
+            missing = [field for field in ("lat", "lon") if field not in item]
+            if not _PETA_TRACE_FIELDS.intersection(item):
+                missing.append("osm_node/osm_way")
+            if missing:
+                incomplete.append(f"{node_id!r} (kurang: {', '.join(missing)})")
 
-    missing_map_fields = _MAP_FIELDS - map_fields_seen
-    if map_fields_seen and missing_map_fields:
+    if incomplete:
         raise ValueError(
-            "Field peta tidak lengkap: "
-            + ", ".join(sorted(missing_map_fields))
-            + " harus ada di semua node bila salah satunya dipakai."
+            "Field peta tidak lengkap: bila salah satu node memakai field peta, "
+            "semua node wajib memuat lat, lon, dan osm_node/osm_way. "
+            "Node bermasalah: " + "; ".join(incomplete) + "."
         )
 
 
