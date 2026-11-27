@@ -160,6 +160,16 @@ def fetch_osm_facilities(nodes: list[dict]) -> dict[str, list[dict]]:
 def build_payload(scenario_path: Path, with_osm: bool) -> dict:
     graph, scenario = load_scenario(scenario_path)
     coordinates = scenario["coordinates"]
+    if not coordinates:
+        # Skenario tanpa jejak peta (mis. skenario demo berbasis screenshot)
+        # tidak punya titik untuk ditaruh di Leaflet. Gagal dengan pesan
+        # jelas seperti tools/validasi_peta.py, bukan KeyError di tengah
+        # pembangunan payload.
+        raise SystemExit(
+            f"Skenario {scenario_path.name} tidak memiliki koordinat lat/lon "
+            "pada node-nya; peta hanya bisa dibuat untuk skenario berbasis peta "
+            "(mis. data/pasar_johar_damkar.yaml)."
+        )
     node_facilities = scenario.get("node_facilities") or {}
     start, goal = scenario["start"], scenario["goal"]
     closure = str(scenario.get("closure_edge") or "")

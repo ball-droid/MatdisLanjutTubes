@@ -106,3 +106,14 @@ def test_payload_edge_direction_follows_yaml(payload):
     yaml_dir = {e["id"]: (e["from"], e["to"]) for e in data["edges"]}
     payload_dir = {e["id"]: (e["from"], e["to"]) for e in payload["edges"]}
     assert payload_dir == yaml_dir
+
+
+def test_payload_rejects_scenario_without_coordinates(buat_peta):
+    """Skenario tanpa jejak peta harus gagal dengan pesan jelas, bukan KeyError.
+
+    Regresi: build_payload lalu mengakses coordinates[node_id] langsung sehingga
+    skenario demo (berbasis screenshot, tanpa lat/lon) menampilkan traceback
+    KeyError 'pos_damkar_barito'.
+    """
+    with pytest.raises(SystemExit, match="tidak memiliki koordinat"):
+        buat_peta.build_payload(REPO / "data" / "pasar_johar_demo.yaml", with_osm=False)
