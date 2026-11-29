@@ -64,13 +64,18 @@ def dijkstra(graph: Graph, start: str, goal: str,
     akses terhambat). ID yang tidak dikenal ditolak, agar penutupan yang salah
     ketik tidak terlihat seperti penutupan yang berhasil.
 
-    Bila `stats` diberikan, diisi ``{"expanded": <jumlah node yang dieksplorasi>}``
-    sebagai bahan perbandingan dengan A* pada pemanggilan yang sama.
+    Bila `stats` diberikan, diisi ``{"expanded": <jumlah node yang dieksplorasi>,
+    "queue_pushes": <operasi push heap>, "queue_pops": <operasi pop heap>}``
+    sebagai bahan perbandingan dengan A* dan D* Lite pada pemanggilan yang
+    sama. Operasi queue dihitung saat runtime (tidak termasuk inisialisasi
+    antrian); pop termasuk pembuangan entri basi.
     """
     blocked = validate_search_inputs(graph, start, goal, blocked_edges)
     if start == goal:
         if stats is not None:
             stats["expanded"] = 0
+            stats["queue_pushes"] = 0
+            stats["queue_pops"] = 0
         return PathResult(nodes=[start], cost=0.0, edges=[])
 
     distances = {node_id: inf for node_id in graph.nodes}
@@ -79,9 +84,12 @@ def dijkstra(graph: Graph, start: str, goal: str,
     distances[start] = 0.0
     queue: list[tuple[float, str]] = [(0.0, start)]
     expanded = 0
+    queue_pushes = 0
+    queue_pops = 0
 
     while queue:
         current_distance, current = heapq.heappop(queue)
+        queue_pops += 1
         if current_distance > distances[current]:
             continue
         expanded += 1
@@ -98,9 +106,12 @@ def dijkstra(graph: Graph, start: str, goal: str,
                 previous[edge.target] = current
                 previous_edge[edge.target] = edge.edge_id
                 heapq.heappush(queue, (candidate, edge.target))
+                queue_pushes += 1
 
     if stats is not None:
         stats["expanded"] = expanded
+        stats["queue_pushes"] = queue_pushes
+        stats["queue_pops"] = queue_pops
     if distances[goal] == inf:
         return None
 

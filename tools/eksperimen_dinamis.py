@@ -35,7 +35,7 @@ import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from statistics import fmean
+from statistics import fmean, median
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
@@ -179,9 +179,12 @@ def jalankan_algoritma(
         "nodes": None if rute is None else list(rute.nodes),
         "edges": None if rute is None else list(rute.edges),
         "expanded": int(stats.get("expanded", 0)),
+        "queue_pushes": int(stats.get("queue_pushes", 0)),
+        "queue_pops": int(stats.get("queue_pops", 0)),
         "mean_ns": int(fmean(durations)),
         "min_ns": min(durations),
         "max_ns": max(durations),
+        "median_ns": int(median(durations)),
         "repeats": repeats,
         "warmup": warmup,
     }

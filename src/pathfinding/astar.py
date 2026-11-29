@@ -41,8 +41,11 @@ def astar(
 
     ``coordinates`` (id -> (lat, lon)) dipakai untuk heuristik; tanpa koordinat
     pencarian tetap benar karena h = 0. ``stats`` diisi
-    ``{"expanded": <jumlah node dieksplorasi>, "heuristic": <h(start) menit>}``
-    bila diberikan, untuk perbandingan terhadap Dijkstra.
+    ``{"expanded": <jumlah node dieksplorasi>, "heuristic": <h(start) menit>,
+    "queue_pushes": <operasi push heap>, "queue_pops": <operasi pop heap>}``
+    bila diberikan, untuk perbandingan terhadap Dijkstra dan D* Lite. Operasi
+    queue dihitung saat runtime (tidak termasuk inisialisasi antrian); pop
+    termasuk pembuangan entri basi.
     """
     blocked = validate_search_inputs(graph, start, goal, blocked_edges)
     # graph diteruskan agar pembagi heuristik dihitung dari bobot aktual +
@@ -55,6 +58,8 @@ def astar(
     if start == goal:
         if stats is not None:
             stats["expanded"] = 0
+            stats["queue_pushes"] = 0
+            stats["queue_pops"] = 0
         return PathResult(nodes=[start], cost=0.0, edges=[])
 
     distances = {node_id: inf for node_id in graph.nodes}
@@ -65,9 +70,12 @@ def astar(
     # tidak bergantung pada urutan string node.
     queue: list[tuple[float, float, str]] = [(heuristic(start), 0.0, start)]
     expanded = 0
+    queue_pushes = 0
+    queue_pops = 0
 
     while queue:
         _f, current_distance, current = heapq.heappop(queue)
+        queue_pops += 1
         if current_distance > distances[current]:
             continue  # entri basi: sudah ditemukan jalur lebih baik
         expanded += 1
@@ -85,9 +93,12 @@ def astar(
                 previous_edge[edge.target] = edge.edge_id
                 estimate = candidate + heuristic(edge.target)
                 heapq.heappush(queue, (estimate, candidate, edge.target))
+                queue_pushes += 1
 
     if stats is not None:
         stats["expanded"] = expanded
+        stats["queue_pushes"] = queue_pushes
+        stats["queue_pops"] = queue_pops
     if distances[goal] == inf:
         return None
 
