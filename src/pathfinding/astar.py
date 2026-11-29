@@ -45,7 +45,10 @@ def astar(
     bila diberikan, untuk perbandingan terhadap Dijkstra.
     """
     blocked = validate_search_inputs(graph, start, goal, blocked_edges)
-    heuristic = build_heuristic(coordinates or {}, goal)
+    # graph diteruskan agar pembagi heuristik dihitung dari bobot aktual +
+    # geometri edge (v*): tanpa itu admissibility tidak terjamin (lihat
+    # heuristic.py), dan tanpa koordinat hasilnya tetap h = 0.
+    heuristic = build_heuristic(coordinates or {}, goal, graph=graph)
     if stats is not None:
         stats["heuristic"] = heuristic(start)
 

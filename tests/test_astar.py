@@ -91,28 +91,56 @@ def test_astar_expands_no_more_nodes_than_dijkstra():
 
 
 def test_heuristic_is_admissible_on_damkar_scenario():
-    """Untuk SEMUA node: h(node) tidak boleh melebihi biaya nyata ke goal."""
-    graph, scenario = load_scenario(DEFAULT_SCENARIO)
-    goal = scenario["goal"]
-    heuristic = build_heuristic(scenario["coordinates"], goal)
+    """Untuk SEMUA node: h(node) tidak boleh melebihi biaya nyata ke goal.
 
-    # Biaya nyata menuju goal: Dijkstra dari goal (graf model ini simetris).
-    true_cost = {node_id: float("inf") for node_id in graph.nodes}
-    true_cost[goal] = 0.0
-    queue = [(0.0, goal)]
-    while queue:
-        distance, current = heapq.heappop(queue)
-        if distance > true_cost[current]:
-            continue
-        for edge in graph.neighbors(current):
-            if distance + edge.weight < true_cost[edge.target]:
-                true_cost[edge.target] = distance + edge.weight
-                heapq.heappush(queue, (true_cost[edge.target], edge.target))
+    Diperkuat: tidak hanya untuk goal default, tapi untuk SETIAP node sebagai
+    goal (36 goal x 36 node), plus konsistensi pada seluruh edge — dasar
+    matematis admissibility, bukan empiris satu pasang (lihat heuristic.py).
+    """
+    graph, scenario = load_scenario(DEFAULT_SCENARIO)
+    coordinates = scenario["coordinates"]
+    goal = scenario["goal"]
+    heuristic = build_heuristic(coordinates, goal, graph=graph)
+
+    def true_costs(source):
+        """Biaya nyata ke seluruh node (graf model ini simetris)."""
+        cost = {node_id: float("inf") for node_id in graph.nodes}
+        cost[source] = 0.0
+        queue = [(0.0, source)]
+        while queue:
+            distance, current = heapq.heappop(queue)
+            if distance > cost[current]:
+                continue
+            for edge in graph.neighbors(current):
+                if distance + edge.weight < cost[edge.target]:
+                    cost[edge.target] = distance + edge.weight
+                    heapq.heappush(queue, (cost[edge.target], edge.target))
+        return cost
 
     for node_id in graph.nodes:
-        assert heuristic(node_id) <= true_cost[node_id] + 1e-9, node_id
+        assert heuristic(node_id) <= true_costs(goal)[node_id] + 1e-9, node_id
     # Heuristik memberi informasi nyata (bukan nol) pada skenario berkoordinat.
     assert heuristic(scenario["start"]) > 0
+
+    # Admissibility + konsistensi untuk SEMUA kemungkinan goal.
+    for pair_goal in graph.nodes:
+        h_pair = build_heuristic(coordinates, pair_goal, graph=graph)
+        cost = true_costs(pair_goal)
+        for node_id in graph.nodes:
+            assert h_pair(node_id) <= cost[node_id] + 1e-9, (pair_goal, node_id)
+        for source, target, weight, _road in graph.edge_defs.values():
+            assert abs(h_pair(source) - h_pair(target)) <= weight + 1e-9, (
+                pair_goal,
+                source,
+                target,
+            )
+
+
+def test_heuristic_without_graph_is_zero():
+    """Tanpa graph, keamanan heuristik tak terjamin -> identik-nol (diamankan)."""
+    graph, scenario = load_scenario(DEFAULT_SCENARIO)
+    heuristic = build_heuristic(scenario["coordinates"], scenario["goal"])
+    assert all(heuristic(node_id) == 0.0 for node_id in graph.nodes)
 
 
 def test_heuristic_helpers():
