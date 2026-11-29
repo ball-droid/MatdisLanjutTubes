@@ -319,6 +319,9 @@ python -m pathfinding.benchmark --compare --repeats 10000        # tabel perband
 python tools/eksperimen_dinamis.py                                # 4 skenario gangguan + benchmark multi-pasangan
 python tools/eksperimen_dinamis.py --repeats 2000 --warmup 100    # pengukuran waktu yang lebih stabil
 python tools/eksperimen_dinamis.py --hanya skenario               # hanya tabel 4 skenario utama
+python tools/eksperimen_dstar_lite.py                             # D* Lite: rangkaian4 tahap + benchmark3 algoritma + pergerakan start
+python tools/eksperimen_dstar_lite.py --repeats 500 --warmup 50   # pengukuran waktu lebih stabil
+python tools/eksperimen_dstar_lite.py --hanya rangkaian           # hanya bagian rangkaian perubahan
 ```
 
 ### Windows
@@ -336,6 +339,8 @@ python -m pathfinding.benchmark --repeats 1000
 python -m pathfinding.benchmark --compare --repeats 10000
 python tools\eksperimen_dinamis.py
 python tools\eksperimen_dinamis.py --repeats 2000 --warmup 100
+python tools\eksperimen_dstar_lite.py
+python tools\eksperimen_dstar_lite.py --repeats 500 --warmup 50
 ```
 
 Jika PowerShell memblokir aktivasi, jalankan perintah memakai
@@ -355,7 +360,7 @@ python tools/eksperimen_arah.py                              # uji penerapan atu
 python -m pytest -v
 ```
 
-Cakupan 111 pengujian: perhitungan Dijkstra pada graf kecil, penutupan ruas,
+Cakupan 151 pengujian: perhitungan Dijkstra pada graf kecil, penutupan ruas,
 skenario tanpa rute, pembacaan YAML (termasuk skema referensi `execution_plan`),
 validasi struktur (ID duplikat, bobot negatif/non-angka, node/ruas tak
 dikenal, field peta separuh, tipe `directed`/`access_status`), konsistensi
@@ -380,8 +385,16 @@ penutupan edge, kebenaran pengali bobot 5x, hash dataset asli yang tidak
 berubah setelah eksperimen, kesetaraan biaya Dijkstra vs A* pada tiap
 skenario, konsistensi hasil 6 pasangan node x 4 kondisi, penanganan tujuan
 tidak terjangkau, ketersediaan metrik eksplorasi/waktu, dan independensi
-hasil terhadap urutan eksekusi algoritma. Seluruh pengujian yang sudah ada
-sebelum pengembangan tetap lulus.
+hasil terhadap urutan eksekusi algoritma. Baru: `tests/test_dstar_lite.py`
+(40 pengujian): kesetaraan biaya D* Lite dengan Dijkstra dan A* pada
+initial planning serta empat kondisi (termasuk6 pasangan node), penerapan
+penutupan/penurunan bobot pada seluruh arc yang benar untuk graf berarah dan
+tidak berarah, buka-kembali edge pada 5x bobot dasar, pengalian state g/rhs/U
+dan rumus km saat `move_start`, ekstraksi rute pada graf bersiklus biaya-nol,
+validasi edge ID dan bobot tidak valid, heuristic nol tanpa koordinat,
+metrik queue ops tiga algoritma, hash dataset yang tidak berubah, isolasi
+state antar pasangan, dan determinisme hasil. Seluruh pengujian yang sudah
+ada sebelum pengembangan tetap lulus.
 
 ## 14. Contoh output program
 
@@ -550,19 +563,22 @@ MatdisLanjutTubes/
 │   ├── heuristic.py               # heuristik haversine admissible+konsisten (pembagi v* dari bobot aktual)
 │   ├── io.py                      # YAML loader + validasi struktur & referensi skenario
 │   ├── simulation.py              # run_simulation dan CLI (--algorithm dijkstra|astar)
-│   └── benchmark.py               # pengukuran waktu + perbandingan Dijkstra vs A*
+│   ├── benchmark.py               # pengukuran waktu + perbandingan Dijkstra vs A*
+│   └── dstar_lite.py              # D* Lite: replanning inkremental (g, rhs, km, U)
 ├── tests/test_dijkstra.py         # 41 pengujian baseline
 ├── tests/test_astar.py            # 16 pengujian A* & heuristik (admissibility semua goal)
 ├── tests/test_facilities.py       # 17 pengujian fasilitas node
 ├── tests/test_alternatif.py       # 14 pengujian rute alternatif
 ├── tests/test_peta.py             # 6 pengujian payload peta HTML
-├── tests/test_eksperimen_dinamis.py  # 17 pengujian eksperimen dinamis (total 111)
+├── tests/test_eksperimen_dinamis.py  # 17 pengujian eksperimen dinamis
+├── tests/test_dstar_lite.py          # 40 pengujian D* Lite (total 151)
 ├── tools/
 │   ├── validasi_peta.py           # validasi node/nama ruas/aturan arah terhadap OSM
 │   ├── validasi_fasilitas.py      # cocokkan hydrant, kantor polisi, kantor damkar ke OSM
 │   ├── buat_peta.py               # generate peta HTML interaktif (Leaflet + tile OSM)
 │   ├── eksperimen_arah.py         # uji penerapan aturan satu arah pada graf
-│   └── eksperimen_dinamis.py      # 4 skenario gangguan + benchmark multi-pasangan node
+│   ├── eksperimen_dinamis.py      # 4 skenario gangguan + benchmark multi-pasangan node
+│   └── eksperimen_dstar_lite.py   # D* Lite: rangkaian4 tahap + benchmark3 algoritma + pergerakan start
 ├── pyproject.toml
 ├── requirements.txt
 └── requirements-dev.txt
@@ -580,9 +596,10 @@ MatdisLanjutTubes/
   `blocked_edges` wajib merujuk data yang ada — semuanya divalidasi saat muat.
 - Anggota B dapat mengganti node, ruas, arah, dan bobot tanpa mengubah fungsi
   Dijkstra; perbarui pengujian yang memang mengekspektasikan angka tersebut.
-- Anggota D dapat memakai model graf yang sama untuk implementasi D\* Lite dan
-  mengukur perbandingannya dengan baseline C. Pembanding A\* (bagian 19) sudah
-  tersedia sebagai pembanding kedua; D\* Lite belum ada di repositori ini.
+- Anggota D dapat memakai model graf yang sama untuk implementasi D\* Lite.
+  D\* Lite kini tersedia di repositori ini (`src/pathfinding/dstar_lite.py`),
+  lengkap dengan pembanding A\* (bagian 19) dan eksperimen tiga algoritma
+  (bagian 24).
 
 ## 19. Perbandingan A\* dengan Dijkstra (hasil pengukuran)
 
@@ -603,10 +620,10 @@ Windows 11, Python 3.14):
 
 | algoritma | rata-rata | minimum | biaya rute | node rute | node dieksplorasi |
 |---|---|---|---|---|---|
-| Dijkstra | 0,0226 ms | 0,0202 ms | 10,74 menit | 15 | 32 |
-| A\* | 0,0471 ms | 0,0426 ms | 10,74 menit | 15 | 27 |
+| Dijkstra | 0,0227 ms | 0,0195 ms | 10,74 menit | 15 | 32 |
+| A\* | 0,0476 ms | 0,0424 ms | 10,74 menit | 15 | 27 |
 
-Rasio kecepatan Dijkstra/A\* ≈ **0,48×** — pada mesin ini A\* **lebih
+Rasio kecepatan Dijkstra/A\* ≈ **0,477×** — pada mesin ini A\* **lebih
 lambat** sekitar dua kali lipat walaupun memuat lebih sedikit node (hemat
 eksplorasi 5/32 ≈ 16%). Setelah ruas `e14` ditutup, Dijkstra mengeksplorasi
 32 node dan A\* 30 node. Angka waktu sangat bergantung mesin dan versi
@@ -730,7 +747,7 @@ Contoh penulisan pada `data/pasar_johar_damkar.yaml`:
     (terverifikasi) dan **`simpang_cipto_bugangan`** yang justru tanpa hydrant
     karena berada di Polsek Semarang Timur.
 - `python -m pytest` mencakup 17 pengujian fasilitas (aturan, validasi field,
-  inventaris, keluaran); total 111 pengujian.
+  inventaris, keluaran); total 151 pengujian.
 
 ### 20.4 Batas fakta dan sisa verifikasi
 
@@ -986,3 +1003,229 @@ dicetak oleh `python tools/eksperimen_dinamis.py --hanya pasangan`.
    dataset oleh `tools/eksperimen_dinamis.py`, dengan pengulangan dan
    pemanasan yang dapat dikonfigurasi, dan dataset asli diverifikasi tidak
    berubah lewat pengujian hash.
+
+## 24. D* Lite: replanning inkremental (algoritma ketiga)
+
+Bagian ini melaporkan implementasi D* Lite sebagai algoritma ketiga setelah
+Dijkstra dan A*, beserta hasil pengukurannya pada kondisi jaringan yang sama
+dengan bagian 23. Seluruh angka berasal dari
+`python tools/eksperimen_dstar_lite.py --repeats 500 --warmup 50` pada mesin
+bagian 19 (Windows 11, Python 3.14); waktu pemuatan YAML (27,6 ms) dihitung
+terpisah dari waktu pencarian. Pengujian ada di `tests/test_dstar_lite.py`
+(40 pengujian).
+
+### 24.1 Konsep matematis
+
+D* Lite (Koenig dan Likhachev, 2002) adalah incremental heuristic search:
+hasil pencarian dipertahankan antar perubahan jaringan dan diperbaiki secara
+terarah, bukan dihitung ulang dari nol. D* Lite bukan D* klasik (Stentz,
+1994); D* klasik memperbarui informasi dari goal ke belakang dengan
+arc-consistency yang berbeda, sedangkan D* Lite memakai heuristic dua node
+dan memperbaiki nilai `g`/`rhs` yang lama. Keduanya hanya serupa pada
+strategi replanning. Perbedaan tiga algoritma di proyek ini:
+
+| Algoritma | Sifat | Akibat setiap perubahan jaringan |
+|---|---|---|
+| Dijkstra | full replanning | pencarian baru dari nol pada graf yang sudah berubah |
+| A* | full replanning + heuristic | sama, dengan kunci `f = g + h` |
+| D* Lite | incremental heuristic search | perbaikan terarah pada state pencarian lama |
+
+State internal D* Lite (`src/pathfinding/dstar_lite.py`):
+
+- `g(s)`: estimasi biaya optimal `s` menuju goal, yaitu hasil pencarian.
+- `rhs(s)`: one-step lookahead, minimum `c(s, s') + g(s')` pada arc keluar
+  `s`. Node disebut inconsistent bila `g(s) != rhs(s)`.
+- `U`: priority queue berisi node inconsistent dengan key dua komponen
+  `[min(g, rhs) + h(start, s) + km, min(g, rhs)]`, dibandingkan
+  leksikografis (komponen pertama dulu); entri basi dibuang saat pop, dan
+  tie-break memakai id node sehingga deterministik.
+- `km`: penyesuaian key saat kendaraan berpindah,
+  `km = km + h(last_start, start)`. Dengan sifat segitiga heuristic, key lama
+  menjadi batas bawah yang aman sehingga `U` tidak perlu dihitung ulang saat
+  start bergerak.
+- `UpdateVertex`: jika node bukan goal, hitung ulang `rhs` dari arc keluar;
+  keluarkan node dari `U`; masukkan kembali hanya bila `g != rhs`.
+- `ComputeShortestPath`: selama key teratas `U` lebih kecil dari key start
+  ATAU `rhs(start) != g(start)`: pop node, bandingkan key lama dengan key
+  baru (bila key lama lebih kecil, masukkan kembali dengan key baru), lalu
+  turunkan `g = rhs` bila overconsistent atau buang `g = inf` bila
+  underconsistent, dan propagasi ke predecessor. Prosedur ini bukan pemanggilan
+  Dijkstra di belakang layar.
+- Perubahan biaya edge: semua arc dengan `edge_id` yang bersangkutan diperbarui
+  (dua arc untuk edge tidak berarah, satu arc untuk edge terarah), lalu
+  `UpdateVertex` dipanggil pada setiap node asal arc yang berubah; propagasi
+  lebih jauh diserahkan kepada `ComputeShortestPath`. Penutupan edge
+  direpresentasikan sebagai biaya internal `+inf`; edge tidak dihapus dari
+  graf dasar dan file YAML tidak dimutasi. `km` tidak berubah saat biaya edge
+  berubah (km hanya untuk pergerakan start).
+
+### 24.2 Heuristik dan dasar optimalitas
+
+D* Lite memakai heuristic dua node `h(u, v)` (bukan heuristic A* yang terik
+satu goal, karena start berubah-ubah): jarak Haversine antar koordinat dibagi
+`v*`, yaitu kecepatan garis-lurus tersirat maksimum dari bobot dan geometri
+edge graf dasar (35,543286 km/jam; bukti admissibility dan konsistensi di
+`src/pathfinding/heuristic.py`). `v*` dihitung dari graf dasar dan
+dipertahankan selama seluruh rangkaian eksperimen.
+
+Konsistensi `h` terhadap biaya arc membutuhkan `c(u, v) >= h(u, v)`, yang
+terpenuhi selama biaya arc tidak turun di bawah bobot dasar edge:
+
+- penutupan (`+inf`) aman;
+- buka kembali pada 5x bobot dasar aman karena biayanya naik;
+- API tetap menerima biaya yang lebih murah dari bobot dasar, dan dalam kasus
+  itu heuristic geometris otomatis diturunkan ke heuristic nol disertai
+  re-key seluruh `U` (diteguhkan `test_bobot_lebih_murah`); tanpa koordinat
+  lengkap atau tanpa `v*` yang terdefinisi, heuristic juga nol.
+
+Status optimal tidak diasumsikan dari kebetulan satu pengujian: setiap hasil
+D* Lite dibandingkan terhadap Dijkstra sebagai baseline eksak pada graf dan
+kondisi yang sama, mencakup empat kondisi pada rute utama, enam pasangan
+node, dan seluruh pasangan node berurutan pada kondisi normal.
+
+### 24.3 Rangkaian perubahan: satu instance per pasangan
+
+Empat tahap berurutan dijalankan pada satu instance D* Lite per pasangan
+(state dipertahankan antar tahap); Dijkstra dan A* dihitung ulang dari nol
+pada salinan graf per tahap sebagai pembanding full replanning:
+
+1. Normal (graf dasar, baseline).
+2. Tutup `e14`.
+3. Tambah tutup `e12` dan `e13` (gangguan berat koridor utara).
+4. Buka kembali `e12`, `e13`, `e14` pada 5x bobot dasar; edge lain tetap
+   bobot dasar.
+
+Tabel rangkaian rute utama (pos damkar utama ke Pasar Johar, 500 pengulangan;
+waktu = rata-rata `time.perf_counter_ns()` per trial, fase transisi diukur
+dengan tahap sebelumnya di luar timer):
+
+| Tahap | Algoritma | Biaya rute | Node rute | Penelusuran | Queue push/pop | Pembaruan vertex | Waktu rata2 (µs) | Status optimal |
+|---|---|---|---|---|---|---|---|---|
+| 1 Normal | Dijkstra | 10,74 menit | 15 | 32 dieksplorasi | 37/33 | - | 22,3 | baseline |
+| 1 Normal | A* | 10,74 menit | 15 | 27 dieksplorasi | 34/27 | - | 48,3 | ya (= Dijkstra) |
+| 1 Normal | D* Lite | 10,74 menit | 15 | 24 diproses | 33/26 | 58 | 164,8 | ya (= Dijkstra) |
+| 2 Tutup e14 | Dijkstra | 11,93 menit | 18 | 32 dieksplorasi | 35/33 | - | 21,8 | baseline |
+| 2 Tutup e14 | A* | 11,93 menit | 18 | 30 dieksplorasi | 35/31 | - | 49,5 | ya (= Dijkstra) |
+| 2 Tutup e14 | D* Lite | 11,93 menit | 18 | 25 diproses | 41/37 | 74 | 163,1 | ya (= Dijkstra) |
+| 3 Gangguan berat | Dijkstra | 11,93 menit | 18 | 30 dieksplorasi | 33/30 | - | 19,7 | baseline |
+| 3 Gangguan berat | A* | 11,93 menit | 18 | 27 dieksplorasi | 32/27 | - | 48,3 | ya (= Dijkstra) |
+| 3 Gangguan berat | D* Lite | 11,93 menit | 18 | 2 diproses | 3/2 | 10 | 45,0 | ya (= Dijkstra) |
+| 4 Bobot 5x | Dijkstra | 11,93 menit | 18 | 30 dieksplorasi | 35/30 | - | 21,1 | baseline |
+| 4 Bobot 5x | A* | 11,93 menit | 18 | 27 dieksplorasi | 33/27 | - | 45,2 | ya (= Dijkstra) |
+| 4 Bobot 5x | D* Lite | 11,93 menit | 18 | 0 diproses | 3/0 | 6 | 39,2 | ya (= Dijkstra) |
+
+Rincian fase D* Lite (rata-rata, µs; kolom inisialisasi hanya tahap 1,
+kolom pemberitahuan hanya tahap 2-4):
+
+| Tahap | Inisialisasi planner | Pemberitahuan perubahan (termasuk UpdateVertex) | ComputeShortestPath | Ekstraksi rute |
+|---|---|---|---|---|
+| 1 Normal | 31,7 | - | 108,9 | 24,3 |
+| 2 Tutup e14 | - | 3,4 | 130,2 | 29,5 |
+| 3 Gangguan berat | - | 5,2 | 10,3 | 29,5 |
+| 4 Bobot 5x | - | 8,4 | 1,1 | 29,7 |
+
+Perubahan biaya dibanding normal pada tabel di atas: tahap 2-4 sama-sama
+11,93 menit (+1,19 menit, +11,08% terhadap 10,74), konsisten dengan bagian 23.
+Pada tahap 4, `e12`, `e13`, `e14` yang tertutup sejak tahap 2/3 dibuka
+kembali dengan5x bobot dasar, sehingga rute tetap memilih koridor selatan.
+
+### 24.4 Benchmark enam pasangan node
+
+Biaya ketiga algoritma identik pada seluruh 24 kombinasi (6 pasangan x 4
+kondisi); seluruh baris berstatus "ya (= Dijkstra)" dan tidak ada tujuan yang
+tidak terjangkau. Sel biaya (menit):
+
+| Pasangan (menuju Pasar Johar) | Normal | Tutup e14 | Gangguan berat | Bobot 5x |
+|---|---|---|---|---|
+| Pos damkar utama | 10,74 | 11,93 | 11,93 | 11,93 |
+| Pos damkar tambahan barat | 22,09 | 23,46 | 23,46 | 23,46 |
+| Pos damkar tambahan utara | 28,99 | 30,18 | 30,18 | 30,18 |
+| Pos damkar tambahan Walisongo | 24,11 | 26,45 | 26,94 | 26,94 |
+| Simpang koridor tengah | 6,79 | 9,13 | 15,62 | 15,62 |
+| Simpang Panjaitan-Haryono | 3,14 | 5,48 | 5,48 | 5,48 |
+
+Jumlah node yang diproses D* Lite pada sel yang sama (metrik "diproses",
+bukan "dieksplorasi", lihat catatan metrik di bawah):
+
+| Pasangan | Normal | Tutup e14 | Gangguan berat | Bobot 5x |
+|---|---|---|---|---|
+| Pos damkar utama | 24 | 25 | 2 | 0 |
+| Pos damkar tambahan barat | 34 | 34 | 17 | 1 |
+| Pos damkar tambahan utara | 36 | 37 | 19 | 1 |
+| Pos damkar tambahan Walisongo | 34 | 34 | 19 | 1 |
+| Simpang koridor tengah | 11 | 17 | 20 | 1 |
+| Simpang Panjaitan-Haryono | 6 | 7 | 0 | 0 |
+
+Rata-rata waktu seluruh 24 kombinasi: Dijkstra 20,2 µs, A* 41,0 µs,
+D* Lite 117,6 µs. Tabel per sel lengkap (termasuk min/maks/median) dicetak
+oleh `python tools/eksperimen_dstar_lite.py --hanya pasangan`.
+
+Catatan metrik (jangan disamakan definisinya): Dijkstra dan A*
+"dieksplorasi" berarti node yang di-pop dan direlaksasi; D* Lite "diproses"
+berarti langkah perbaikan `g`/`rhs` di dalam `ComputeShortestPath`, yang
+dapat memproses ulang node yang sudah pernah diperbaiki; "pembaruan vertex"
+adalah jumlah panggilan `UpdateVertex`; queue push/pop adalah operasi heap
+priority queue masing-masing algoritma.
+
+### 24.5 Pergerakan start (mekanisme km)
+
+Eksperimen khusus (`--hanya gerak`): rute normal dihitung dari pos damkar
+utama (10,74 menit), kendaraan disimulasikan berpindah ke node berikutnya
+pada rute (`simpang_madukoro_v`), lalu `e14` yang masih berada di sisa
+perjalanan ditutup dan replanning dijalankan dari posisi baru. Hasil:
+
+- `km` berubah dari 0,000000 menjadi 0,074866 menit, persis
+  `h(last_start, start)` sesuai rumus;
+- `g`, `rhs`, dan `U` tidak berubah oleh `move_start` (dibandingkan tepat
+  setelah perpindahan); planner tidak diinisialisasi ulang;
+- replanning D* Lite menghasilkan 11,80 menit, sama dengan Dijkstra yang
+  dihitung dari node posisi baru dengan penutupan `e14` yang sama;
+- counters kumulatif planner: vertex_updates=130, queue_pushes=74,
+  queue_pops=63, node_diproses=48.
+
+### 24.6 Analisis
+
+1. **D* Lite tidak lebih cepat pada graf proyek ini.** Rata-rata D* Lite
+   lebih besar dari Dijkstra pada 24/24 kombinasi (117,6 µs vs 20,2 µs) dan
+   pada seluruh tahap rute utama. Penyebabnya overhead incremental pada graf
+   36 node: dictionary `g`/`rhs` per node, heap key dua komponen, dan
+   ekstraksi DFS lebih mahal daripada penghematan pencarian ulang. Fakta ini
+   konsisten dengan temuan bagian 19 bahwa A* pun lebih lambat dari Dijkstra
+   pada ukuran graf ini. Karena itu klaim "D* Lite selalu lebih cepat" tidak
+   dibuat.
+2. **Optimalitas terjaga dan diuji, bukan diasumsikan.** Biaya D* Lite sama
+   dengan Dijkstra pada 24/24 kombinasi benchmark, empat kondisi rute utama,
+   initial planning, dan seluruh pasangan node berurutan pada kondisi normal
+   (diteguhkan `tests/test_dstar_lite.py`); dasar matematisnya konsistensi
+   heuristik dua node seperti 24.2.
+3. **Pekerjaan yang dapat dipakai ulang memang nyata.** Pada tahap normal,
+   `ComputeShortestPath` memproses 24 node untuk menyiapkan `g` seluruh
+   graf. Setelah gangguan berat (tahap 3) hanya 2 node yang diproses, dan
+   pada kenaikan bobot 5x (tahap 4) nol node diproses karena pilihan rute
+   tidak berubah (notifikasi hanya menyentuh key di `U`, loop berhenti tanpa
+   memproses node). Total tiga transisi:235 node diproses oleh D* Lite vs
+   507 node dieksplorasi Dijkstra, dengan catatan kedua angka berbeda
+   definisi sehingga tidak sebanding satu-ke-satu.
+4. **Bentuk perubahan menentukan biaya replanning.** Bila penutupan menyentuh
+   rute yang sedang dipakai (tahap 2, `e14` ada di rute), perbaikan mendekati
+   biaya initial planning (130,2 µs vs 108,9 µs). Bila perubahan berada di
+   luar rute terpilih (tahap 3 dan 4), perbaikan jatuh ke 10,3 µs dan 1,1 µs.
+   Pemberitahuan perubahan edge sendiri selalu murah (3,4 sampai 8,4 µs).
+5. **Kapan D* Lite lebih relevan dari Dijkstra/A*.** Pada perubahan jaringan
+   yang sering dan lokal terhadap graf yang besar, atau pada sistem kendaraan
+   bergerak yang menuntut latensi rendah antar perbaikan rute; di situ
+   penghematan bekerja ulang tumbuh seiring ukuran graf. Pada proyek ini
+   (36 node, perubahan kondisi jarang, hasil per rute dihitung sekali),
+   Dijkstra tetap baseline yang wajar dan D* Lite dipakai sebagai pembanding
+   konseptual serta bukti replanning inkremental.
+6. **Reproduksibilitas.** Seluruh angka di bagian ini dihitung ulang oleh
+   `tools/eksperimen_dstar_lite.py` dengan pengulangan dan pemanasan yang
+   dapat dikonfigurasi; pengujian memverifikasi hash dataset tidak berubah
+   setelah eksperimen.
+
+### 24.7 Referensi
+
+Koenig, S., & Likhachev, M. (2002). D* Lite. Proceedings of the Eighteenth
+National Conference on Artificial Intelligence (AAAI-02), 476-483.
+
+https://ocs.aaai.org/Library/AAAI/2002/aaai02-072.php

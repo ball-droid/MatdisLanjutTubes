@@ -251,3 +251,51 @@ Rincian definisi skenario, tabel hasil aktual, analisis biaya dan eksplorasi,
 benchmark multi-pasangan, serta kesimpulan matematis ada di README bagian 23;
 alatnya `tools/eksperimen_dinamis.py` dan pengujian untuknya di
 `tests/test_eksperimen_dinamis.py`.
+
+## 10. D* Lite: algoritma ketiga dan replanning inkremental
+
+Pengembangan terbaru menambahkan D* Lite (Koenig dan Likhachev, AAAI-02,
+hlm. 476-483) sebagai algoritma ketiga setelah Dijkstra dan A*. D* Lite
+bukan D* klasik (Stentz, 1994); ia adalah incremental heuristic search yang
+mempertahankan state pencarian (`g`, `rhs`, priority queue `U` dengan key dua
+komponen, dan `km` untuk pergerakan start) lalu memperbaikinya setelah biaya
+edge berubah, alih-alih menghitung ulang dari nol seperti Dijkstra dan A*.
+Implementasi ada di `src/pathfinding/dstar_lite.py`; penutupan edge
+direpresentasikan sebagai biaya `+inf` pada semua arc yang bersangkutan, tanpa
+menghapus edge dari graf dasar atau mengubah file dataset.
+
+Heuristic memakai jarak Haversine dua node yang dibagi `v*` (kecepatan
+tersirat maksimum dari bobot dan geometri edge graf dasar, 35,543286 km/jam).
+`v*` dihitung dari graf dasar dan dipertahankan selama rangkaian eksperimen.
+Konsistensinya terhadap biaya arc bergantung pada biaya arc tidak turun di
+bawah bobot dasar; penutupan (`+inf`) dan buka kembali pada 5x bobot dasar
+aman, sedangkan penurunan di bawah bobot dasar membuat heuristic otomatis
+diturunkan ke heuristic nol disertai re-key antrean (diteguhkan pengujian).
+
+Hasil pengukuran (`tools/eksperimen_dstar_lite.py`, 500 pengulangan):
+
+- Biaya D* Lite = Dijkstra pada 24/24 kombinasi benchmark 6 pasangan x
+  4 kondisi, pada empat kondisi rute utama, dan pada initial planning.
+- Satu instance per pasangan menapaki empat tahap berurutan (normal, tutup
+  `e14`, tambah tutup `e12`+`e13`, buka kembali ketiganya pada 5x). Rute
+  utama tetap 10,74 menit normal dan 11,93 menit pada ketiga tahap gangguan,
+  identik dengan hasil Dijkstra/A*.
+- Pekerjaan yang dipakai ulang terlihat pada jumlah node yang diproses:
+  tahap normal memproses 24 node, tahap gangguan berat hanya 2, dan tahap
+  kenaikan bobot 5x nol node (pilihan rute tidak berubah). Total tiga
+  transisi: 235 node diproses D* Lite versus 507 node dieksplorasi Dijkstra,
+  dengan catatan kedua metrik berbeda definisi.
+- Waktu rata-rata seluruh kombinasi: Dijkstra 20,2 µs, A* 41,0 µs, D* Lite
+  117,6 µs. D* Lite tidak lebih cepat pada graf 36 node ini; keunggulannya
+  adalah sifat replanning-nya, bukan waktu pada ukuran graf proyek.
+- Eksperimen pergerakan start: setelah kendaraan berpindah satu node pada
+  rute, `km` bertambah tepat sebesar `h(last_start, start)`, state `g`,
+  `rhs`, dan `U` dipertahankan, dan replanning dari posisi baru (dengan `e14`
+  ditutup) menghasilkan 11,80 menit, sama dengan Dijkstra dari posisi
+  tersebut.
+
+Rincian konsep matematis, tabel rangkaian per tahap, rincian fase
+(inisialisasi, pemberitahuan perubahan, `ComputeShortestPath`, ekstraksi),
+tabel enam pasangan, analisis, dan referensi paper ada di README bagian 24;
+pengujian ada di `tests/test_dstar_lite.py` (40 pengujian, seluruh suite
+berjumlah 151 pengujian).
