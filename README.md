@@ -57,9 +57,13 @@ damkar, dan berapa selisih beban rutenya? Persis itu yang dihitung program ini.
 - **Dijkstra** — dipakai karena seluruh bobot non-negatif; program menolak bobot
   negatif maupun `NaN`/`inf` sejak data dimuat.
 - **A\*** (pembanding) — kunci prioritas `f(n) = g(n) + h(n)` dengan heuristik
-  haversine `h(n) = jarak lurus / kecepatan model terbesar (35 km/jam)`,
-  yang admissible sehingga biaya rute dijamin sama dengan Dijkstra. Rincian
-  dan hasil perbandingannya ada di bagian 19.
+  haversine `h(n) = jarak lurus / v*`, di mana `v*` adalah kecepatan
+  garis-lurus tersirat terbesar yang dihitung dari bobot aktual dan geometri
+  edge graf (35,543286 km/jam pada dataset ini). Heuristik ini terbukti
+  admissible **dan** konsisten untuk semua goal, sehingga biaya rute dijamin
+  sama dengan Dijkstra; buktinya di `src/pathfinding/heuristic.py` dan
+  pengujian untuk semua goal di `tests/test_astar.py`. Rincian dan hasil
+  perbandingannya ada di bagian 19.
 - **Penutupan edge** — ruas dikeluarkan dari `E` untuk pencarian tertentu
   (`blocked_edges`), **bukan** bobotnya diganti angka besar. Ini mewakili
   akses yang tidak dapat dilalui.
@@ -217,10 +221,14 @@ tersedia dan memakai penamaan deskriptif karena lokasinya belum terverifikasi.
   tempuh yang menjadi rujukan.
 - **Pembulatan ke 2 desimal** membuat kecepatan tersirat tujuh ruas lain
   (`e10`, `e11`, `e13`, `e19`, `e21`, `e23`, `e29`) sedikit melampaui
-  35 km/jam (maksimal 36). Akibatnya heuristik A* bisa melebihi biaya
-  nyata hingga 0,005 menit pada pasang node bertetangga; dampak praktisnya
-  nol — A* dan Dijkstra dihasilkan identik pada seluruh pasang node
-  (dibuktikan `tests/test_astar.py`).
+  35 km/jam (maksimal 36). Audit matematis menemukan bahwa pembagi tetap
+  35 km/jam karena itu **melanggar** admissibility pada 10 pasang
+  (goal, node) dan konsistensi pada 24 edge ketika diuji untuk semua
+  kemungkinan goal (pelanggaran terbesar +0,002235 menit) — meski untuk
+  goal default pelanggarannya nol. Karena itu pembagi heuristik kini `v*`
+  (kecepatan tersirat maksimum dari bobot aktual + geometri edge), yang
+  terbukti admissible dan konsisten untuk semua goal; rinciannya di
+  `src/pathfinding/heuristic.py` dan diuji `tests/test_astar.py`.
 - Skenario demo memakai total rute 9 menit dan 10 menit sesuai angka pada
   screenshot; distribusi per ruas adalah pembagian simulatif.
 
@@ -245,6 +253,15 @@ ini belum memuat seluruh simpang pemutar yang diperlukan. Karena itu arah
 dipertahankan dua arah, keputusannya dicatat di metadata YAML dan di
 [`docs/analisis_studi_kasus.md`](docs/analisis_studi_kasus.md), dan
 `directed: true` per edge tetap didukung loader bila verifikasi arah selesai.
+
+Catatan teknis dataset: **tidak ada satu pun edge pada
+`data/pasar_johar_damkar.yaml` yang memuat deklarasi `directed:`**, sehingga
+seluruh 38 edge memakai default loader — yaitu tidak berarah (dua arah).
+Tidak ada edge di dataset ini yang berstatus terarah. Yang dipertegas di
+sini: model komputasi memperlakukan setiap edge sebagai bisa dilalui dua
+arah; kondisi lalu lintas dan aturan arah jalan aktual di lapangan **belum
+sepenuhnya direpresentasikan** oleh model. Model ini simulasi matematis
+untuk keperluan analisis rute, bukan sistem navigasi operasional kendaraan.
 
 ## 10. Batasan antara fakta berita dan asumsi simulasi
 
@@ -299,6 +316,9 @@ python -m pathfinding.simulation --scenario data/pasar_johar_demo.yaml   # skena
 python -m pytest -v
 python -m pathfinding.benchmark --repeats 1000
 python -m pathfinding.benchmark --compare --repeats 10000        # tabel perbandingan Dijkstra vs A*
+python tools/eksperimen_dinamis.py                                # 4 skenario gangguan + benchmark multi-pasangan
+python tools/eksperimen_dinamis.py --repeats 2000 --warmup 100    # pengukuran waktu yang lebih stabil
+python tools/eksperimen_dinamis.py --hanya skenario               # hanya tabel 4 skenario utama
 ```
 
 ### Windows
@@ -314,6 +334,8 @@ python -m pathfinding.simulation --scenario data/pasar_johar_demo.yaml
 python -m pytest -v
 python -m pathfinding.benchmark --repeats 1000
 python -m pathfinding.benchmark --compare --repeats 10000
+python tools\eksperimen_dinamis.py
+python tools\eksperimen_dinamis.py --repeats 2000 --warmup 100
 ```
 
 Jika PowerShell memblokir aktivasi, jalankan perintah memakai
@@ -333,29 +355,37 @@ python tools/eksperimen_arah.py                              # uji penerapan atu
 python -m pytest -v
 ```
 
-Cakupan 91 pengujian: perhitungan Dijkstra pada graf kecil, penutupan ruas,
+Cakupan 111 pengujian: perhitungan Dijkstra pada graf kecil, penutupan ruas,
 skenario tanpa rute, pembacaan YAML (termasuk skema referensi `execution_plan`),
 validasi struktur (ID duplikat, bobot negatif/non-angka, node/ruas tak
 dikenal, field peta separuh, tipe `directed`/`access_status`), konsistensi
 jumlah bobot rute terhadap total, keluaran simulasi (daftar node, daftar ruas,
 sumber berita, batas fakta), skenario tanpa rute alternatif, benchmark, serta
-pengujian A* (`tests/test_astar.py`): kesetaraan biaya/urutan rute dengan
-Dijkstra pada kedua skenario, admissibility heuristik untuk seluruh 36 node,
-kontrak input yang sama, dan tabel perbandingan benchmark. Ditambah
-`tests/test_facilities.py` (17 pengujian): aturan hydrant/kantor polisi,
-validasi field fasilitas, inventaris skenario damkar, dan keluaran bagian
-sumber air; serta `tests/test_alternatif.py` (14 pengujian): penggabungan kaki
-rute, rute gagal, kesetaraan Dijkstra vs A*, ketiga alternatif unik dengan
-waypoint terpenuhi, cakupan 36/36 node, validasi blok `alternatives`, dan
-pemilihan rute alternatif tercepat. Ditambah `tests/test_peta.py` (5
-pengujian): biaya rute & rute kantor damkar pada peta = skenario, arah
-edge payload = YAML, `blocked_edges` dihormati, dan penolakan skenario
-tanpa koordinat. Seluruh pengujian yang sudah ada sebelum pengembangan
-tetap lulus.
+pengujian A* (`tests/test_astar.py`, 16 pengujian): kesetaraan biaya/urutan
+rute dengan Dijkstra pada kedua skenario, admissibility **dan konsistensi**
+heuristik untuk seluruh 36 node sebagai goal (36 x 36 pasang, bukan satu
+goal saja), perilaku heuristik nol tanpa graf, kontrak input yang sama, dan
+tabel perbandingan benchmark. Ditambah `tests/test_facilities.py` (17
+pengujian): aturan hydrant/kantor polisi, validasi field fasilitas,
+inventaris skenario damkar, dan keluaran bagian sumber air;
+`tests/test_alternatif.py` (14 pengujian): penggabungan kaki rute, rute
+gagal, kesetaraan Dijkstra vs A*, ketiga alternatif unik dengan waypoint
+terpenuhi, cakupan 36/36 node, validasi blok `alternatives`, dan pemilihan
+rute alternatif tercepat; `tests/test_peta.py` (6 pengujian): biaya rute &
+rute kantor damkar pada peta = skenario, arah edge payload = YAML,
+`blocked_edges` dihormati, penolakan skenario tanpa koordinat, dan peran
+node rute kantor damkar. Baru: `tests/test_eksperimen_dinamis.py` (17
+pengujian): pembangunan keempat skenario pada salinan terisolasi, penerapan
+penutupan edge, kebenaran pengali bobot 5x, hash dataset asli yang tidak
+berubah setelah eksperimen, kesetaraan biaya Dijkstra vs A* pada tiap
+skenario, konsistensi hasil 6 pasangan node x 4 kondisi, penanganan tujuan
+tidak terjangkau, ketersediaan metrik eksplorasi/waktu, dan independensi
+hasil terhadap urutan eksekusi algoritma. Seluruh pengujian yang sudah ada
+sebelum pengembangan tetap lulus.
 
 ## 14. Contoh output program
 
-Output `python -m pathfinding.simulation` (≈703 baris) berurutan: header kasus,
+Output `python -m pathfinding.simulation` (≈704 baris) berurutan: header kasus,
 `01 KONFIGURASI SIMULASI`, `02 SUMBER BERITA DAN BATAS DATA`,
 `03 DAFTAR NODE (36 node)`, `04 DAFTAR RUAS JALAN (38 ruas)`,
 `04B SUMBER AIR DAN FASILITAS`,
@@ -395,8 +425,9 @@ Output `python -m pathfinding.simulation` (≈703 baris) berurutan: header kasus
   Aturan model            : hydrant di setiap node kecuali node kantor polisi
   Hydrant terverifikasi OSM: 1 node - Hydrant BCA (251 m dari
                              simpang_depok_wahidhasyim)
-  Hydrant asumsi model    : 33 node (jejak jarak ke hydrant OSM tercatat di
-                            YAML per node)
+  Hydrant asumsi model    : 33 node (29 simpang memuat jejak nearest_osm_m;
+                            4 node fasilitas memakai asumsi sumber air di
+                            lokasi)
   Kantor polisi (tanpa hydrant): simpang_cipto_bugangan
     Polsek Semarang Timur (32 m dari node) - tidak memiliki hydrant sesuai
     aturan model
@@ -516,20 +547,22 @@ MatdisLanjutTubes/
 │   ├── dijkstra.py                # Dijkstra baseline, rute ber-jejak ruas, reroute setelah penutupan
 │   ├── rute_alternatif.py         # rute per unit damkar (waypoint: rumah sakit/kantor polisi)
 │   ├── astar.py                   # A* pembanding: f = g + h, kontrak identik dengan Dijkstra
-│   ├── heuristic.py               # heuristik haversine admissible (jarak lurus / kecepatan terbesar)
+│   ├── heuristic.py               # heuristik haversine admissible+konsisten (pembagi v* dari bobot aktual)
 │   ├── io.py                      # YAML loader + validasi struktur & referensi skenario
 │   ├── simulation.py              # run_simulation dan CLI (--algorithm dijkstra|astar)
 │   └── benchmark.py               # pengukuran waktu + perbandingan Dijkstra vs A*
 ├── tests/test_dijkstra.py         # 41 pengujian baseline
-├── tests/test_astar.py            # 14 pengujian A* & heuristik
+├── tests/test_astar.py            # 16 pengujian A* & heuristik (admissibility semua goal)
 ├── tests/test_facilities.py       # 17 pengujian fasilitas node
 ├── tests/test_alternatif.py       # 14 pengujian rute alternatif
-├── tests/test_peta.py             # 5 pengujian payload peta HTML (total 91)
+├── tests/test_peta.py             # 6 pengujian payload peta HTML
+├── tests/test_eksperimen_dinamis.py  # 17 pengujian eksperimen dinamis (total 111)
 ├── tools/
 │   ├── validasi_peta.py           # validasi node/nama ruas/aturan arah terhadap OSM
 │   ├── validasi_fasilitas.py      # cocokkan hydrant, kantor polisi, kantor damkar ke OSM
 │   ├── buat_peta.py               # generate peta HTML interaktif (Leaflet + tile OSM)
-│   └── eksperimen_arah.py         # uji penerapan aturan satu arah pada graf
+│   ├── eksperimen_arah.py         # uji penerapan aturan satu arah pada graf
+│   └── eksperimen_dinamis.py      # 4 skenario gangguan + benchmark multi-pasangan node
 ├── pyproject.toml
 ├── requirements.txt
 └── requirements-dev.txt
@@ -565,18 +598,20 @@ python -m pathfinding.simulation --algorithm astar     # lihat "Node dieksploras
 python -m pathfinding.benchmark --compare --repeats 10000
 ```
 
-Hasil `--compare --repeats 50000` pada skenario default (36 node / 38 ruas,
-Linux, Python 3.14, diulang tiga kali agar arah hasil stabil):
+Hasil `--compare --repeats 20000` pada skenario default (36 node / 38 ruas,
+Windows 11, Python 3.14):
 
 | algoritma | rata-rata | minimum | biaya rute | node rute | node dieksplorasi |
 |---|---|---|---|---|---|
-| Dijkstra | 0,018 ms | 0,014 ms | 10,74 menit | 15 | 32 |
-| A\* | 0,037–0,039 ms | 0,029 ms | 10,74 menit | 15 | 27 |
+| Dijkstra | 0,0226 ms | 0,0202 ms | 10,74 menit | 15 | 32 |
+| A\* | 0,0471 ms | 0,0426 ms | 10,74 menit | 15 | 27 |
 
-Rasio kecepatan Dijkstra/A\* ≈ **0,46–0,48×** — pada mesin ini A\* **lebih
+Rasio kecepatan Dijkstra/A\* ≈ **0,48×** — pada mesin ini A\* **lebih
 lambat** sekitar dua kali lipat walaupun memuat lebih sedikit node (hemat
 eksplorasi 5/32 ≈ 16%). Setelah ruas `e14` ditutup, Dijkstra mengeksplorasi
-32 node dan A\* 30 node.
+32 node dan A\* 30 node. Angka waktu sangat bergantung mesin dan versi
+Python; pengukuran pada mesin Linux sebelumnya (0,018 ms vs 0,037–0,039 ms)
+menunjukkan arah yang sama.
 
 Interpretasi (jujur, sesuai data):
 
@@ -589,9 +624,13 @@ Interpretasi (jujur, sesuai data):
   tetap baseline yang wajar.
 - Angka waktu sangat bergantung mesin/versi Python dan hanya berlaku untuk
   skenario ini; angka rute (10,74 / 11,93 menit) tidak bergantung algoritma.
-- Heuristik sengaja lemah (pembagi kecepatan terbesar 35 km/jam) demi
-  admissibility; heuristik lebih kuat tetap harus memenuhi syarat yang sama
-  sebelum dipakai untuk mengklaim keunggulan apa pun.
+- Heuristik memakai pembagi `v*` (kecepatan tersirat maksimum dari bobot
+  aktual + geometri edge, 35,543286 km/jam) yang **terbukti** admissible dan
+  konsisten untuk semua goal — buktinya di `src/pathfinding/heuristic.py`;
+  heuristik lebih kuat tetap harus memenuhi syarat yang sama sebelum dipakai
+  untuk mengklaim keunggulan apa pun.
+- Perbandingan multi-pasangan (6 pasangan node x 4 kondisi gangguan) ada di
+  bagian 23.
 
 ## 20. Fasilitas node: hydrant, kantor polisi, kantor damkar (logistik)
 
@@ -613,7 +652,22 @@ ekstraksi **2026-11-12**).
 | Node yang berada di kantor polisi (≤100 m) | **1** node: `simpang_cipto_bugangan` → Polsek Semarang Timur, Jl. Dr. Cipto no 66, 32 m (way 564915121) |
 | Kantor polisi kedua (node menempel di gedung kantor) | `polisi_polda_jateng` → BIDHUMAS Polda Jawa Tengah, Jl. Dr. Cipto No 107 (way 339001900), **tanpa hydrant** |
 | Rumah sakit IGD (titik layanan ambulance) | `rumah_sakit_kariadi` → RSUP Dr. Kariadi, Jl. Dr. Sutomo No 16 (way 155565070, `emergency=yes`, IGD 24 jam), sambungan 1230 m ke jaringan |
-| Node lain (29 simpang + 3 kantor damkar + 1 rumah sakit) | hydrant **asumsi model**, dengan jejak `nearest_osm_m` (jarak ke hydrant OSM terdekat, 335–2076 m) dicatat per node |
+| Node lain (29 simpang + 3 kantor damkar + 1 rumah sakit) | hydrant **asumsi model**; 29 simpang memuat jejak `nearest_osm_m` (jarak ke hydrant OSM tercatat, 335–2076 m), 4 node fasilitas (3 kantor damkar + rumah sakit) tidak memuat jejak itu karena sumber air dianggap tersedia di lokasinya sendiri |
+
+Dua field pada hydrant asumsi perlu dibaca benar:
+
+- **`distance_m: 0`** berarti hydrant **ditempatkan tepat pada node graf**
+  yang bersinggungan dengan jalur kendaraan — bukan jarak pengukuran nol ke
+  hydrant fisik. Jarak ke lokasi sebenarnya tidak tersedia, karena itu
+  angkanya memang nol pada seluruh 33 hydrant asumsi.
+- **`nearest_osm_m`** adalah jarak menuju **hydrant nyata terdekat yang
+  tercatat di OSM** (335–2076 m) — jejak audit supaya asumsi dapat ditinjau,
+  bukan klaim bahwa hydrant itu ada di node. Hydrant nyata sendiri memakai
+  `verified: true` dengan `osm_node` dan `distance_m` jarak pengukuran (251 m
+  untuk Hydrant BCA); hydrant asumsi memakai `verified: false` dengan
+  `source` yang menyatakan asal asumsinya. Perbedaan ini yang membedakan
+  **fasilitas aktual** (terverifikasi OSM) dari **fasilitas asumsi model**
+  (keputusan pemodelan karena data lapangan tidak tersedia lengkap).
 
 ### 20.2 Aturan model
 
@@ -676,7 +730,7 @@ Contoh penulisan pada `data/pasar_johar_damkar.yaml`:
     (terverifikasi) dan **`simpang_cipto_bugangan`** yang justru tanpa hydrant
     karena berada di Polsek Semarang Timur.
 - `python -m pytest` mencakup 17 pengujian fasilitas (aturan, validasi field,
-  inventaris, keluaran); total 91 pengujian.
+  inventaris, keluaran); total 111 pengujian.
 
 ### 20.4 Batas fakta dan sisa verifikasi
 
@@ -759,18 +813,176 @@ dengan Dijkstra — A\* menghasilkan biaya dan urutan node yang sama (diuji):
 | 2 | `bantuan_ambulance` | mampir ke **IGD RSUP Dr. Kariadi** (emergency=yes, 24 jam) untuk koordinasi ambulance, lanjut lewat Jl. Mayjend D.I. Panjaitan – M.T. Haryono | `rumah_sakit_kariadi` | **20,46** menit | 19 | 20 |
 | 3 | `kawalan_polda_akses_tirtoyoso` | mampir ke **BIDHUMAS Polda Jateng** untuk kawalan, masuk pasar lewat Jl. Tirtoyoso XI (e16–e15–e18) | `polisi_polda_jateng`, `simpang_tirtoyoso_xi` | **18,29** menit | 21 | 22 |
 
-Yang dijamin dan diuji (`tests/test_alternatif.py`,14 pengujian):
+Yang dijamin dan diuji (`tests/test_alternatif.py`, 14 pengujian):
 
 - **Urutan node ketiga rute berbeda** — tidak ada dua unit memakai rute sama.
 - Semua alternatif **menghindari `e14`**, berangkat dari pos dan berakhir di
   pasar; waypoint-nya benar-benar terlewati.
-- **Cakupan36/36 node**: gabungan rute awal +3 alternatif +3 rute dari kantor
-  damkar menyentuh seluruh node jaringan — angka ini dicetak simulasi sebagai
-  `Node unik dikunjungi`, jadi tidak ada node yang menganggur.
+- **Cakupan 36/36 node**: gabungan rute awal + 3 alternatif + 3 rute dari
+  kantor damkar menyentuh seluruh node jaringan — angka ini dicetak simulasi
+  sebagai `Node unik dikunjungi`. Ini **gabungan beberapa rute dari beberapa
+  titik berangkat**, bukan satu kendaraan yang melewati seluruh 36 node.
 - Biaya alternatif lebih besar dari rute awal karena titik layanan
   mengharuskan mampir; itu konsekuensi jujur dari kebutuhan kawalan/ambulance,
   bukan galat perhitungan.
 
+**Batas metode**: tiap rute alternatif disusun dengan pola **waypoint**
+(mampir ke titik layanan tertentu dalam satu perjalanan), bukan hasil
+**optimasi alokasi armada multi-kendaraan** — belum ada algoritma yang
+membagi armada, menyeimbangkan beban antar unit, atau meminimalkan waktu
+tiba bersamaan seluruh unit. Distribusi rute ke unit masih mengikuti urutan
+rencana pada skenario.
+
 Cara menjalankan: `python -m pathfinding.simulation` (atau `--algorithm astar`)
 — bagian `07 RUTE ALTERNATIF (3 unit)` menampilkan tiap rute lengkap dengan
-`purpose` dan biayanya; di peta, ketiganya jadi lapisan terpisah (bagian21).
+`purpose` dan biayanya; di peta, ketiganya jadi lapisan terpisah (bagian 21).
+
+## 23. Eksperimen dinamis: respons jaringan terhadap gangguan
+
+### 23.1 Tujuan dan cara menjalankan
+
+Eksperimen ini menguji bagaimana Dijkstra dan A* merespons beberapa kondisi
+jaringan yang berbeda — bukan hanya satu penutupan ruas — sehingga dampak
+gangguan terhadap **biaya rute**, **node yang dieksplorasi**, dan **waktu
+eksekusi** dapat dibandingkan langsung pada kondisi yang sama. Alatnya
+`tools/eksperimen_dinamis.py`:
+
+```bash
+python tools/eksperimen_dinamis.py                     # 4 skenario + benchmark 6 pasangan
+python tools/eksperimen_dinamis.py --repeats 2000 --warmup 100
+python tools/eksperimen_dinamis.py --hanya skenario     # hanya tabel utama
+python tools/eksperimen_dinamis.py --hanya pasangan     # hanya benchmark multi-pasangan
+```
+
+Prinsip pengukuran yang dipegang:
+
+- Seluruh kondisi diterapkan pada **salinan graf yang terisolasi**; file
+  `data/pasar_johar_damkar.yaml` tidak pernah diubah (diuji lewat hash SHA-256
+  sebelum dan sesudah eksperimen).
+- Dijkstra dan A* dijalankan pada **graf yang persis sama** dalam tiap
+  skenario; hasil dihitung ulang setiap kali dijalankan, bukan disalin dari
+  simulasi lama.
+- Waktu pemuatan skenario dan pembangunan salinan graf **dihitung terpisah**
+  dari waktu pencarian; pencarian di-warm-up dulu, lalu diulang `--repeats`
+  kali dengan `time.perf_counter_ns()`, dilaporkan rata-rata + minimum +
+  maksimum.
+- `--repeats` dan `--warmup` dapat diatur lewat CLI.
+
+### 23.2 Definisi skenario dan parameter gangguan
+
+| # | Skenario | Parameter gangguan | Jumlah edge salinan |
+|---|---|---|---|
+| 1 | Normal (baseline) | tanpa gangguan | 38 |
+| 2 | Penutupan `e14` | `e14` (Jl. Barito) dikeluarkan dari himpunan edge | 37 |
+| 3 | Gangguan berat koridor utara | `e12`, `e13`, `e14` ditutup bersamaan | 35 |
+| 4 | Lonjakan bobot koridor utara | bobot `e12`, `e13`, `e14` dikalikan 5x | 38 |
+
+Penutupan berarti ruas **dikeluarkan dari `E`** (bukan bobotnya diganti angka
+besar), konsisten dengan model bagian 4. Skenario 3 memakai `e12`/`e13`/`e14`
+sebagai kandidat awal sesuai koridor utara rute awal; skenario 4 memakai edge
+yang sama dengan pengali 5x. Keduanya dibangun dari definisi `SKENARIO` pada
+skrip, dan kedua algoritma selalu menerima salinan graf yang sama.
+
+### 23.3 Tabel hasil aktual (pos damkar utama → Pasar Johar, 2000 pengulangan)
+
+| Skenario | Algoritma | Biaya Rute | Node Dieksplorasi | Waktu Eksekusi (rata-rata) | Status Optimal |
+|---|---|---|---|---|---|
+| 1 Normal | Dijkstra | 10,74 menit | 32 | 25,0 µs | ya (baseline) |
+| 1 Normal | A* | 10,74 menit | 27 | 47,7 µs | ya (A* = Dijkstra) |
+| 2 Penutupan e14 | Dijkstra | 11,93 menit | 32 | 20,8 µs | ya (baseline) |
+| 2 Penutupan e14 | A* | 11,93 menit | 30 | 49,7 µs | ya (A* = Dijkstra) |
+| 3 Gangguan berat utara | Dijkstra | 11,93 menit | 30 | 19,8 µs | ya (baseline) |
+| 3 Gangguan berat utara | A* | 11,93 menit | 27 | 46,5 µs | ya (A* = Dijkstra) |
+| 4 Lonjakan bobot 5x | Dijkstra | 11,93 menit | 30 | 20,1 µs | ya (baseline) |
+| 4 Lonjakan bobot 5x | A* | 11,93 menit | 27 | 47,2 µs | ya (A* = Dijkstra) |
+
+Semua kondisi terjangkau; status optimal ditentukan dengan membandingkan
+biaya A* terhadap Dijkstra (baseline eksak) pada graf dan kondisi yang sama —
+delapan baris di atas semuanya `ya (A* = Dijkstra)`. Waktu berlaku untuk mesin,
+versi Python, dan pengulangan saat dijalankan (Windows 11, Python 3.14);
+angka rute tidak bergantung algoritma maupun mesin.
+
+### 23.4 Analisis perubahan biaya
+
+Rute node dan edge tiap skenario dicetak lengkap oleh skrip. Ringkasannya:
+
+| Skenario | Rute yang dipilih | Biaya | Δ vs normal | Kenaikan |
+|---|---|---|---|---|
+| 1 Normal | koridor utara (e01, e02, e04–e14, e18) | 10,74 | — | — |
+| 2 Penutupan e14 | koridor selatan (e01, e03, e20–e33, e17) | 11,93 | +1,19 menit | +11,08% |
+| 3 Gangguan berat utara | koridor selatan (sama dengan skenario 2) | 11,93 | +1,19 menit | +11,08% |
+| 4 Lonjakan bobot 5x | koridor selatan (sama dengan skenario 2) | 11,93 | +1,19 menit | +11,08% |
+
+Temuan:
+
+- Penutupan `e14` menaikkan biaya **+1,19 menit (+11,08%)** — identik dengan
+  angka rute alternatif tercepat bagian 11, karena keduanya hitungan yang sama.
+- Skenario 3 (tiga ruas tertutup) **tetap punya rute** melalui koridor
+  selatan; karena rute terbaik sudah menghindari `e12`/`e13`/`e14` sejak
+  skenario 2, biayanya tidak naik lagi dibanding skenario 2. Penutupan ketiga
+  ruas hanya memperkecil himpunan edge (35 vs 37), bukan memutus keterjangkauan.
+- Skenario 4 (bobot 5x) juga menghasilkan 11,93 menit: biaya rute utara
+  menjadi 5,27 x 5 = 26,35 menit untuk tiga ruasnya saja, jadi algoritma
+  **memilih koridor lain** — jalur selatan yang sama, tanpa `e12`/`e13`/`e14`
+  pada rutenya (diuji `test_lonjakan_bobot_memindahkan_ke_koridor_lain`).
+- Ketiga gangguan berat pada pasangan utama berakhir pada rute dan biaya yang
+  sama; perbedaan antar skenario tampak pada **jumlah node dieksplorasi** dan
+  pada pasangan node lain (bagian 23.6).
+
+### 23.5 Analisis node dieksplorasi dan waktu
+
+- Dijkstra: 32 (normal) → 32 (e14) → 30 (gangguan berat) — eksplorasi
+  **menurun** saat edge ditutup karena himpunan node yang terjangkau berkurang,
+  bukan karena pencariannya lebih efisien.
+- A\*: 27 (normal) → 30 (e14) → 27 (gangguan berat) — A\* mengeksplorasi
+  lebih sedikit dari Dijkstra pada **semua** skenario (selisih 2–5 node), tetapi
+  **waktunya tetap sekitar 2x lebih lambat** (≈46–50 µs vs ≈20–25 µs).
+- Node dieksplorasi lebih sedikit **tidak otomatis** berarti waktu lebih
+  cepat: pada graf 36 node, biaya heuristik (haversine + cache + kunci antrian)
+  lebih besar dari penghematan pop-nya. Fakta ini konsisten dengan bagian 19.
+
+### 23.6 Benchmark multi-pasangan node
+
+Enam pasangan representatif — pos damkar utama, tiga pos damkar tambahan,
+simpang koridor tengah (`simpang_pandanaran_kyaisaleh`, node tengah rute
+awal), dan simpang Panjaitan-Haryono, semuanya menuju Pasar Johar — diukur
+pada keempat kondisi di atas (24 kombinasi x 2 algoritma). Seluruh ID node
+divalidasi terhadap dataset sebelum diukur. Hasil aktual (2000 pengulangan):
+
+- **Biaya A\* = Dijkstra pada 24/24 kombinasi** — termasuk seluruh kondisi
+  gangguan; tidak ada satu pun pasangan yang tidak terjangkau.
+- **Node dieksplorasi A\* lebih sedikit pada 24/24 kombinasi** (contoh pada
+  kondisi normal: simpang Panjaitan-Haryono 11 vs 4, simpang koridor tengah
+  27 vs 8, pos damkar utama 32 vs 27).
+- **Rata-rata waktu A* lebih cepat pada 0/24 kombinasi** — A* lebih lambat
+  pada semua pasangan, konsisten dengan temuan bagian 19.
+- Biaya naik pada **6/6 pasangan** untuk ketiga kondisi gangguan; kenaikan
+  rata-rata 23,35% (penutupan `e14`) dan 39,62% (gangguan berat maupun bobot
+  5x), dengan rentang 4,10%–130,04% tergantung seberapa bergantung pasangan
+  tersebut pada koridor utara.
+
+Tabel lengkap per kombinasi (biaya, eksplorasi, rata-rata/min/maks waktu)
+dicetak oleh `python tools/eksperimen_dinamis.py --hanya pasangan`.
+
+### 23.7 Kesimpulan matematis
+
+1. **Optimalitas terjaga pada semua kondisi**: pada 4 skenario utama dan
+   24 kombinasi pasangan, biaya A* selalu sama dengan Dijkstra pada graf dan
+   kondisi yang sama — sesuai jaminan admissibility + konsistensi heuristik
+   (bagian 4 dan 19). Kasus tujuan tidak terjangkau (diuji dengan menutup
+   seluruh edge menuju tujuan) dilaporkan sebagai `tujuan tidak terjangkau`,
+   bukan sebagai rute optimal.
+2. **Gangguan berat tidak memutus jaringan pada skenario ini**: penutupan
+   `e12`+`e13`+`e14` masih menyisakan koridor selatan; tujuan tetap
+   terjangkau dengan biaya yang sama dengan penutupan `e14` saja.
+3. **Kenaikan bobot mengubah pilihan koridor, bukan hanya biaya**: dengan
+   pengali 5x, tiga ruas utara menjadi terlalu mahal dan rute terbaik berpindah
+   ke jalur selatan — perpilihan yang sama dengan kasus penutupan.
+4. **Efisiensi eksplorasi ≠ kecepatan waktu**: A* selalu mengeksplorasi lebih
+   sedikit node tetapi selalu lebih lambat pada graf kecil ini; kesimpulannya
+   terbatas pada ukuran graf proyek (36 node) dan tidak boleh digeneralisasi
+   menjadi "A* selalu lebih cepat" atau "A* selalu lebih lambat".
+5. **Reproduksibilitas**: seluruh angka di bagian ini dihitung ulang dari
+   dataset oleh `tools/eksperimen_dinamis.py`, dengan pengulangan dan
+   pemanasan yang dapat dikonfigurasi, dan dataset asli diverifikasi tidak
+   berubah lewat pengujian hash.

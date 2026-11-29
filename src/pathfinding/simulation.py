@@ -348,7 +348,8 @@ def _print_facilities(summary: dict) -> None:
     )
     _print_field(
         "Hydrant asumsi model",
-        f"{len(summary['model'])} node (jejak jarak ke hydrant OSM tercatat di YAML per node)",
+        f"{len(summary['model'])} node (29 simpang memuat jejak nearest_osm_m; "
+        "4 node fasilitas memakai asumsi sumber air di lokasi)",
     )
     for node_id, facility in summary["police"]:
         _print_field("Kantor polisi (tanpa hydrant)", node_id)

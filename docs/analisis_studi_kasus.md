@@ -1,8 +1,11 @@
 # Analisis Studi Kasus — Akses Damkar ke Kebakaran Pasar Johar Relokasi
 
-Dokumen ini adalah **COMMIT 1** pengembangan tugas: analisis sumber berita, batas
-fakta, rancangan node/edge, dan keputusan jenis graf. Kode dan dataset belum
-diubah pada tahap ini.
+Dokumen ini adalah analisis pengembangan tugas: sumber berita, batas fakta,
+rancangan node/edge, dan keputusan jenis graf. Tulisan awalnya disusun pada
+tahap pertama pengembangan (saat kode dan dataset belum diubah); kini
+disinkronkan dengan kondisi repository terkini — angka terbaru, pengujian,
+dan hasil eksperimen dinamis ada di [`README.md`](../README.md) bagian 13,
+19, dan 23.
 
 ## 1. Peristiwa dan sumber berita
 
@@ -67,8 +70,9 @@ perjalanan damkar. Node **bukan** atribut fasilitas (kapasitas air, pompa,
 selang, durasi pemadaman, spesifikasi kendaraan) dan bukan daftar fasilitas
 pemadam.
 
-Skenario default `data/pasar_johar_damkar.yaml` (31 simpang; kini 34 node
-dengan 3 kantor damkar tambahan, lihat bagian 8) memakai pola peran:
+Skenario default `data/pasar_johar_damkar.yaml` (31 simpang asli; kini 36
+node — 3 kantor damkar tambahan, 1 rumah sakit, 1 kantor polisi kedua,
+lihat bagian 8) memakai pola peran:
 
 | Peran | Contoh node |
 |---|---|
@@ -171,9 +175,11 @@ observasi lapangan):
 Graf ini **bukan** representasi GIS presisi dan tidak boleh dipresentasikan
 sebagai hasil survei lapangan.
 
-## 7. Rencana tahapan commit
+## 7. Tahapan pengembangan (rencana awal, kini seluruhnya terjalankan)
 
-Pengembangan dilakukan bertahap, tiap tahap di-commit terpisah sesuai prompt:
+Pengembangan rencananya dilakukan bertahap, tiap tahap di-commit terpisah
+sesuai prompt. Seluruh tahapan di bawah sudah berjalan pada repository ini
+(lihat `git log`); daftar ini dipertahankan sebagai catatan rancangan awal:
 
 1. `docs:` analisis studi kasus — dokumen ini, plus alat validasi.
 2. `data:` penyesuaian node/edge dataset (catatan sumber, kelas jalan, status akses).
@@ -194,10 +200,11 @@ ringkasannya:
 - Pemeriksaan peta dengan `tools/validasi_fasilitas.py` (Overpass/Nominatim/
   OSRM, ekstraksi 2026-11-12) di area sekitar Pasar Johar menemukan 15 hydrant,
   15 kantor polisi, dan 3 kantor damkar tambahan dalam radius 5 km.
-- Aturan model: hydrant di setiap node kecuali node kantor polisi. Satu node
+- Aturan model: hydrant di setiap node kecuali node kantor polisi. Dua node
   memenuhi syarat kantor polisi: `simpang_cipto_bugangan` (32 m dari Polsek
-  Semarang Timur, Jl. Dr. Cipto no 66) sehingga menjadi satu-satunya node
-  tanpa hydrant.
+  Semarang Timur, Jl. Dr. Cipto no 66) dan `polisi_polda_jateng` (BIDHUMAS
+  Polda Jateng, ditambahkan pada pengembangan lanjutan di bawah) — kedua
+  node inilah satu-satunya node tanpa hydrant.
 - Satu hydrant benar-benar ada di dekat node: Hydrant BCA (251 m dari
   `simpang_depok_wahidhasyim`). Sisanya hydrant asumsi model dengan jejak
   jarak ke hydrant OSM terdekat, supaya mudah ditinjau, bukan dikoreksi
@@ -216,5 +223,31 @@ ringkasannya:
   `alternatives` menghasilkan **tiga rute berbeda untuk tiga unit damkar**:
   koridor selatan kawalan polisi (11,93), via IGD rumah sakit untuk bantuan
   ambulance (20,46), dan kawalan Polda dengan akses Tirtoyoso XI (18,29).
-  Gabungan seluruh rute menjangkau36/36 node (README bagian22); graf kini
- 36 node /38 edge.
+  Gabungan seluruh rute menjangkau 36/36 node (README bagian 22); graf kini
+  36 node / 38 edge.
+
+## 9. Eksperimen dinamis (pengembangan terbaru)
+
+Pengembangan terbaru menguji respons jaringan terhadap empat kondisi:
+normal (baseline), penutupan `e14`, gangguan berat koridor utara
+(`e12`+`e13`+`e14` tertutup), dan lonjakan bobot 5x pada ketiga ruas yang
+sama. Seluruh kondisi diterapkan pada salinan graf terisolasi sehingga file
+dataset tidak berubah; Dijkstra dan A* selalu dijalankan pada graf yang
+persis sama, dan status optimal ditentukan dengan membandingkan biaya A*
+terhadap Dijkstra sebagai baseline eksak.
+
+Ringkasan hasil pada rute pos damkar utama → Pasar Johar: biaya normal
+10,74 menit; ketiga kondisi gangguan menghasilkan 11,93 menit (+1,19 menit,
++11,08%) melalui koridor selatan — termasuk skenario bobot 5x, di mana
+algoritma memilih koridor lain karena rute utara menjadi terlalu mahal.
+A* menghasilkan biaya yang sama dengan Dijkstra pada seluruh skenario dan
+pada 24 kombinasi benchmark 6 pasangan node x 4 kondisi, mengeksplorasi
+lebih sedikit node pada semua kombinasi, tetapi tetap lebih lambat secara
+rata-rata pada graf kecil ini. Kasus tujuan tidak terjangkau (dihitung dengan
+menutup seluruh edge menuju tujuan) dilaporkan sebagai tidak terjangkau,
+bukan rute optimal.
+
+Rincian definisi skenario, tabel hasil aktual, analisis biaya dan eksplorasi,
+benchmark multi-pasangan, serta kesimpulan matematis ada di README bagian 23;
+alatnya `tools/eksperimen_dinamis.py` dan pengujian untuknya di
+`tests/test_eksperimen_dinamis.py`.
